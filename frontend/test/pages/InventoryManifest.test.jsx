@@ -191,3 +191,67 @@ describe('Delivery manifest upload', () => {
     expect(screen.queryByRole('row', { name: /Organic Apples/ })).not.toBeInTheDocument()
   })
 })
+
+// Black box testing feedback: opening EDIT hid the stock count and the
+// stock change box, and an open preview kept old stock numbers.
+describe('Stock stays visible and current around the manifest', () => {
+  const apples = {
+    product_id: 1, name: 'Organic Apples, 3 lb bag', category: 'Fruit', price: '6.49',
+    unit_weight_lb: '3.00', description: '', image_key: null, stock: 40,
+    low_stock: false, low_stock_threshold: 5, is_listed: true,
+  }
+  let stock
+  let previewCalls
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    stock = 40
+    previewCalls = 0
+    api.mockImplementation(async (path, options = {}) => {
+      const { method = 'GET', body } = options
+      if (path === '/api/auth/me') return { user: manager }
+      if (path === '/api/products') return { products: [] }
+      if (path === '/api/cart') return { cart: emptyCart }
+      if (path.endsWith('/categories')) return { categories: ['Fruit'] }
+      if (path.startsWith('/api/admin/inventory?')) return { inventory: [{ ...apples, stock }] }
+      if (path === '/api/admin/inventory/1' && method === 'PATCH') {
+        stock += body.delta
+        return { ok: true }
+      }
+      if (path === '/api/admin/inventory/manifest/preview' && method === 'POST') {
+        previewCalls += 1
+        return { ...cleanPreview, lines: [{ ...cleanPreview.lines[0], stock_now: stock, stock_after: stock + 24 }] }
+      }
+      throw new Error(`Unexpected API request: ${method} ${path}`)
+    })
+  })
+
+  test('the stock count and stock change box stay on screen while editing a product', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Inventory />, { route: '/inventory' })
+    await user.click(await screen.findByRole('button', { name: 'EDIT' }))
+
+    expect(screen.getByText('Edit product')).toBeInTheDocument()
+    expect(screen.getByText('In stock:')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Change stock of Organic Apples, 3 lb bag'), '5')
+    await user.selectOptions(screen.getByLabelText('Reason for changing stock of Organic Apples, 3 lb bag'), 'Count correction')
+    await user.click(screen.getByLabelText('Update stock of Organic Apples, 3 lb bag'))
+
+    expect(await screen.findByText('45')).toBeInTheDocument()
+    expect(screen.getByText('Edit product')).toBeInTheDocument()
+  })
+
+  test('an open manifest preview updates its numbers after a stock change', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Inventory />, { route: '/inventory' })
+    await chooseFile(user)
+    expect(await screen.findByText('64')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Change stock of Organic Apples, 3 lb bag'), '10')
+    await user.selectOptions(screen.getByLabelText('Reason for changing stock of Organic Apples, 3 lb bag'), 'Count correction')
+    await user.click(screen.getByLabelText('Update stock of Organic Apples, 3 lb bag'))
+
+    expect(await screen.findByText('74')).toBeInTheDocument()
+    expect(previewCalls).toBe(2)
+  })
+})

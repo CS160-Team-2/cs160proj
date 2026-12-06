@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 
 const formatTime = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '')
@@ -16,7 +16,9 @@ const asForm = (file) => {
 // Choosing a file shows what would change; nothing is saved until APPLY,
 // and the backend refuses the whole file if any line has a problem.
 // onApplied runs after a manifest is saved, so the page can reload stock.
-const ManifestUpload = ({ onApplied }) => {
+// stockVersion changes whenever stock is changed on the page; an open preview
+// then asks again, so its Now and After numbers match the list below it.
+const ManifestUpload = ({ onApplied, stockVersion = 0 }) => {
 
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -32,6 +34,15 @@ const ManifestUpload = ({ onApplied }) => {
     setError('')
     setInputKey(inputKey + 1)
   }
+
+  useEffect(() => {
+    if (!file || !preview) return
+    let current = true
+    api('/api/admin/inventory/manifest/preview', { method: 'POST', body: asForm(file) })
+      .then((fresh) => { if (current) setPreview(fresh) })
+      .catch(() => {})
+    return () => { current = false }
+  }, [stockVersion])
 
   const choose = async (e) => {
     const chosen = e.target.files[0]

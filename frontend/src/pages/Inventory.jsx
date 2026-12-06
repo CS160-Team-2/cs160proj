@@ -271,10 +271,16 @@ const InventoryRow = ({ item, currency, categories, onChanged }) => {
     onChanged()
   }
 
+  // The stock count and the stock change box stay on screen while editing,
+  // so opening EDIT never hides the stock a manager was about to change.
   if (editing) {
     return (
       <div className="py-4 border-t border-b text-gray-700">
         <p className="font-medium mb-3">Edit product</p>
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
+          <p className="text-sm">In stock: <span className="font-medium">{item.stock}</span></p>
+          <StockChange item={item} onChanged={onChanged} />
+        </div>
         <ProductForm
           categories={categories}
           initial={{
@@ -342,6 +348,8 @@ const Inventory = () => {
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState('')
   const [knownCategories, setKnownCategories] = useState([])
+  // Goes up by one after every stock change, so an open manifest preview can redo its numbers.
+  const [stockVersion, setStockVersion] = useState(0)
 
   const categories = [...new Set([...knownCategories, ...(items || []).map((item) => item.category), 'Other'])].sort()
 
@@ -361,6 +369,7 @@ const Inventory = () => {
   // Reloads this list and the shop's own product list, so every staff change shows in the shop straight away.
   const refreshAll = () => {
     load()
+    setStockVersion((version) => version + 1)
     if (reloadProducts) reloadProducts()
   }
 
@@ -445,7 +454,7 @@ const Inventory = () => {
         </div>
       )}
 
-      {user.role === 'manager' && <ManifestUpload onApplied={refreshAll} />}
+      {user.role === 'manager' && <ManifestUpload onApplied={refreshAll} stockVersion={stockVersion} />}
 
       {notice && <p className="mb-4 text-sm text-green-600">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
