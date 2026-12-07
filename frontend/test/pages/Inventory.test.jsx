@@ -1,6 +1,6 @@
 import React from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import Inventory from '../../src/pages/Inventory'
@@ -115,6 +115,26 @@ describe('Inventory', () => {
     expect(screen.getByText(/\$2\.50/)).toBeInTheDocument()
     expect(screen.getByText(/1\.00 lb/)).toBeInTheDocument()
     expect(screen.getByText('5')).toBeInTheDocument()
+  })
+
+  test('refreshes stock while the page is open and when the tab regains focus', async () => {
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        renderWithProviders(<Inventory />, { route: '/inventory' })
+      })
+      expect(screen.getByText('5')).toBeInTheDocument()
+
+      products[0].stock = 3
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      expect(screen.getByText('3')).toBeInTheDocument()
+
+      products[0].stock = 7
+      await act(async () => { fireEvent.focus(window) })
+      expect(screen.getByText('7')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('adding stock sends the change and shows the new amount', async () => {
