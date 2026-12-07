@@ -606,7 +606,9 @@ export const ManagerDelivery = () => {
       </Section>
 
       <Section text1={'NEEDS'} text2={'ATTENTION'}>
-        {exceptions.length === 0 && <p className="text-sm text-gray-600">Every waiting order can be scheduled.</p>}
+        {!loaded && !error && <p className="text-sm text-gray-600">Checking waiting orders...</p>}
+        {error && <p className="text-sm text-gray-600">Current scheduling status could not be verified.</p>}
+        {loaded && !error && exceptions.length === 0 && <p className="text-sm text-gray-600">Every waiting order can be scheduled.</p>}
         {exceptions.length > 0 && (
           <div className="bg-red-50 border border-red-600 px-5 py-4 flex flex-col gap-1">
             <p className="font-medium text-red-700">These orders cannot be scheduled right now</p>

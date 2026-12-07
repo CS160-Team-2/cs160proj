@@ -6,10 +6,11 @@ import db
 from common import MANAGER, ApiError, ok, require_role
 from manager_queries import page_args, pagination
 from routes.admin_orders import _date_arg
+from scheduling import SCHEDULING_SQL
 
 admin_problems_bp = Blueprint('admin_problems', __name__)
 
-PROBLEMS_SQL = """
+PROBLEMS_SQL = f"""
 SELECT CONCAT('payment-', p.transaction_id) AS problem_id,
        CASE WHEN p.status = 'approved' THEN 'payment_review' ELSE p.status END AS kind,
        p.created_at AS occurred_at, 'Payment recorded' AS time_label,
@@ -24,14 +25,9 @@ WHERE p.status IN ('declined', 'refunded')
 UNION ALL
 SELECT CONCAT('schedule-', o.order_id), 'unscheduled', o.placed_at, 'Order placed',
        o.order_id, o.order_number, NULL, NULL, NULL, NULL,
-       COALESCE(NULLIF(o.unscheduled_reason, ''), 'No vehicle is free right now')
-FROM orders o
-WHERE o.status = 'awaiting_delivery'
-  AND NOT EXISTS (SELECT 1 FROM trip_orders t WHERE t.order_id = o.order_id)
-  AND (NULLIF(o.unscheduled_reason, '') IS NOT NULL OR NOT EXISTS (
-      SELECT 1 FROM vehicles v WHERE v.status = 'available'
-      AND NOT EXISTS (SELECT 1 FROM delivery_trips d WHERE d.vehicle_id = v.vehicle_id
-                      AND d.status IN ('planned', 'out_for_delivery'))))
+       o.unscheduled_reason
+FROM ({SCHEDULING_SQL}) o
+WHERE o.unscheduled_reason IS NOT NULL
 """
 
 

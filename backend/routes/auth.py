@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from flask import Blueprint, request, session
 from pymysql.err import IntegrityError
@@ -224,6 +225,27 @@ def _load_staff(user_id):
     return row
 
 
+def _staff_name(data):
+    name = require_text(data, "full_name", 120)
+    if not any(c.isalpha() for c in name) or any(
+        not (unicodedata.category(c)[0] in ("L", "M") or c in " .'-’‐‑·") for c in name
+    ):
+        raise ApiError("Enter a staff name using letters, spaces, or name punctuation.",
+                       code="INVALID_NAME")
+    return name
+
+
+def _staff_phone(data):
+    raw = data.get("phone")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    phone = require_text(data, "phone", 30)
+    if not re.fullmatch(r"\+?[0-9(). -]+", phone) or not 7 <= len(re.findall(r"[0-9]", phone)) <= 15:
+        raise ApiError("Enter a phone number with 7 to 15 digits, or leave it blank.",
+                       code="INVALID_PHONE")
+    return phone
+
+
 def _staff_role(data):
     role = data.get("role")
     if role not in STAFF_ROLES:
@@ -295,9 +317,9 @@ def create_staff():
     data = body()
     email = _valid_email(data)
     password = _valid_password(data)
-    full_name = require_text(data, "full_name", 120)
+    full_name = _staff_name(data)
     role = _staff_role(data)
-    phone = optional_text(data, "phone", 30)
+    phone = _staff_phone(data)
 
     password_hash = _hash(password)
     try:
@@ -322,9 +344,9 @@ def update_staff(user_id):
     changes = {}
 
     if "full_name" in data:
-        changes["full_name"] = require_text(data, "full_name", 120)
+        changes["full_name"] = _staff_name(data)
     if "phone" in data:
-        changes["phone"] = optional_text(data, "phone", 30)
+        changes["phone"] = _staff_phone(data)
     if "email" in data:
         changes["email"] = _valid_email(data)
     if "role" in data:

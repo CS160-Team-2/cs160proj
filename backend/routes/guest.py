@@ -47,6 +47,7 @@ def start_guest_checkout():
         raise ApiError("An account with that email already exists. Please sign in to check out.",
                        409, "ACCOUNT_EXISTS")
 
+    cart_routes.check_order_weight(cart_routes.cart_lines(cart_routes.quantities(None)))
     point = _geocode(address_values)
 
     with db.transaction() as cur:
@@ -74,6 +75,7 @@ def estimate():
     if not quantities:
         raise ApiError("Your cart is empty", 409, "CART_EMPTY")
     lines = cart_routes.cart_lines(quantities)
+    cart_routes.check_order_weight(lines)
     return ok(**rules.price_lines(lines))
 
 

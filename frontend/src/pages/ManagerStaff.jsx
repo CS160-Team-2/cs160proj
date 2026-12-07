@@ -12,13 +12,31 @@ const StaffForm = ({ account, roleProtected, busy, error, onSubmit, onCancel }) 
     full_name: account.full_name, email: account.email,
     phone: account.phone || '', role: account.role, password: '',
   } : { ...blankStaff })
-  const change = (name) => (event) => setForm((previous) => ({ ...previous, [name]: event.target.value }))
+  const [errors, setErrors] = useState({})
+  const change = (name) => (event) => {
+    const value = event.target.value
+    setForm((previous) => ({ ...previous, [name]: value }))
+    setErrors((previous) => ({ ...previous, [name]: null }))
+  }
 
   const submit = (event) => {
     event.preventDefault()
     const values = {
       full_name: form.full_name.trim(), email: form.email.trim(),
       phone: form.phone.trim() || null, role: form.role,
+    }
+    const invalid = {}
+    if (!/\p{L}/u.test(values.full_name) || /[^\p{L}\p{M} .'’‐‑·-]/u.test(values.full_name)) {
+      invalid.full_name = 'Enter a staff name using letters, spaces, or name punctuation.'
+    }
+    if (values.phone && (!/^\+?[0-9(). -]+$/.test(values.phone) || !/^[0-9]{7,15}$/.test(values.phone.replace(/\D/g, '')))) {
+      invalid.phone = 'Enter a phone number with 7 to 15 digits, or leave it blank.'
+    }
+    setErrors(invalid)
+    const first = Object.keys(invalid)[0]
+    if (first) {
+      event.currentTarget.elements.namedItem(first)?.focus()
+      return
     }
     if (!editing) values.password = form.password
     onSubmit(values)
@@ -29,15 +47,21 @@ const StaffForm = ({ account, roleProtected, busy, error, onSubmit, onCancel }) 
       <h2 id="staff-form-title" className="font-medium mb-4">{editing ? 'Edit staff account' : 'Add staff account'}</h2>
       <form onSubmit={submit}>
         <fieldset disabled={busy} className="grid sm:grid-cols-2 gap-4 disabled:opacity-70">
-          <label className="flex flex-col gap-1 text-sm">Full name
-            <input autoFocus name="full_name" value={form.full_name} onChange={change('full_name')} required maxLength={120} className="border border-gray-300 bg-white px-3 py-2" />
-          </label>
+          <div>
+            <label className="flex flex-col gap-1 text-sm">Full name
+              <input autoFocus name="full_name" value={form.full_name} onChange={change('full_name')} required maxLength={120} className="border border-gray-300 bg-white px-3 py-2" aria-invalid={Boolean(errors.full_name)} aria-describedby={errors.full_name ? 'staff-full_name-error' : undefined} />
+            </label>
+            {errors.full_name && <p id="staff-full_name-error" className="text-sm text-red-700">{errors.full_name}</p>}
+          </div>
           <label className="flex flex-col gap-1 text-sm">Email
             <input name="email" type="email" value={form.email} onChange={change('email')} required maxLength={255} autoComplete="off" className="border border-gray-300 bg-white px-3 py-2" />
           </label>
-          <label className="flex flex-col gap-1 text-sm">Phone (optional)
-            <input name="phone" type="tel" value={form.phone} onChange={change('phone')} maxLength={30} autoComplete="off" className="border border-gray-300 bg-white px-3 py-2" />
-          </label>
+          <div>
+            <label className="flex flex-col gap-1 text-sm">Phone (optional)
+              <input name="phone" type="tel" value={form.phone} onChange={change('phone')} maxLength={30} autoComplete="off" className="border border-gray-300 bg-white px-3 py-2" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'staff-phone-error' : undefined} />
+            </label>
+            {errors.phone && <p id="staff-phone-error" className="text-sm text-red-700">{errors.phone}</p>}
+          </div>
           <label className="flex flex-col gap-1 text-sm">Role
             <select name="role" value={form.role} onChange={change('role')} disabled={roleProtected} className="border border-gray-300 bg-white px-3 py-2 disabled:bg-gray-100">
               <option value="employee">Employee</option>

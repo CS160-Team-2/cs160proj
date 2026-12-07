@@ -413,6 +413,15 @@ describe('ManagerDelivery', () => {
     mockApi()
   })
 
+  test('delivery never gives the all-clear when its exception check fails', async () => {
+    const fallback = api.getMockImplementation()
+    api.mockImplementation((path, options) => path === '/api/admin/delivery/exceptions'
+      ? Promise.reject(new Error('Board unavailable')) : fallback(path, options))
+    renderWithProviders(<ManagerDelivery />, { route: '/manager/delivery' })
+    await screen.findByText('Board unavailable')
+    expect(screen.queryByText('Every waiting order can be scheduled.')).not.toBeInTheDocument()
+  })
+
   test('lists orders that cannot be scheduled, with the reason', async () => {
     data.exceptions = [{
       order_id: 5, order_number: 'OFS-0005', total_weight_lb: '250.00',

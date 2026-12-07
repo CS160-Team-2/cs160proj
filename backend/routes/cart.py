@@ -109,9 +109,18 @@ def line_problem(line):
     return None
 
 
+def check_order_weight(lines):
+    weight = rules.calculate_total_weight(lines)
+    problem = rules.order_weight_problem(weight)
+    if problem:
+        raise ApiError(problem, 409, "ORDER_TOO_HEAVY",
+                       total_weight_lb=weight, max_order_weight_lb=rules.MAX_ORDER_WEIGHT_LB)
+
+
 def summary(product_quantities):
     lines = cart_lines(product_quantities)
     totals = rules.price_lines(lines)
+    weight_problem = rules.order_weight_problem(totals["total_weight_lb"])
     return {
         "items": [
             {
@@ -135,7 +144,9 @@ def summary(product_quantities):
         "free_delivery_below_lb": rules.FREE_DELIVERY_LIMIT_LB,
         "delivery_charge": rules.DELIVERY_CHARGE,
         "estimated_total": totals["subtotal"] + totals["delivery_fee"],
-        "can_check_out": bool(lines) and all(line_problem(ln) is None for ln in lines),
+        "max_order_weight_lb": rules.MAX_ORDER_WEIGHT_LB,
+        "checkout_problem": weight_problem,
+        "can_check_out": bool(lines) and not weight_problem and all(line_problem(ln) is None for ln in lines),
     }
 
 

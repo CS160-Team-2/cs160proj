@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { StoreContext } from '../context/StoreContext'
 import { api } from '../api'
+import { orderWeightProblem } from '../orderWeight'
 import TextContent from '../components/TextContent'
 import ProblemPanel from '../components/ProblemPanel'
 import { CardIcon, LockIcon } from '../components/Icons'
@@ -126,6 +127,7 @@ const Checkout = () => {
 
   const isCustomer = user && user.role === 'customer'
   const isGuest = user === null
+  const weightProblem = orderWeightProblem(cart)
 
   useEffect(() => {
     if (isGuest) saveGuest(contact, newAddress)
@@ -140,7 +142,7 @@ const Checkout = () => {
   }, [isGuest, isCustomer])
 
   useEffect(() => {
-    if (!isGuest || cart.items.length === 0) {
+    if (!isGuest || cart.items.length === 0 || weightProblem) {
       setEstimate(null)
       return
     }
@@ -167,7 +169,7 @@ const Checkout = () => {
   // Ask the backend for the final breakdown, with tax, whenever the
   // address or the cart changes. It checks stock again and changes nothing.
   useEffect(() => {
-    if (!addressId || cart.items.length === 0) {
+    if (!addressId || cart.items.length === 0 || weightProblem) {
       setPreview(null)
       return
     }
@@ -229,7 +231,7 @@ const Checkout = () => {
 
   // Validates, gets a payment token, creates a guest session if needed, then places the order; true when it worked.
   const placeOrder = async (walletToken) => {
-    const problem = (isGuest && guestProblem()) || (!isGuest && !addressId && 'Choose a delivery address first.')
+    const problem = weightProblem || (isGuest && guestProblem()) || (!isGuest && !addressId && 'Choose a delivery address first.')
       || (useStripeFields || typeof walletToken === 'string' ? '' : cardError(card))
     if (problem) {
       setOrderError(problem)
@@ -265,8 +267,9 @@ const Checkout = () => {
       return true
     } catch (err) {
       setOrderError(err.message)
-      setNeedsCartReview(err.code === 'CART_NEEDS_CHANGES')
-      if (err.code === 'CART_NEEDS_CHANGES') await Promise.all([reloadCart(), reloadProducts()])
+      const reviewCart = ['CART_NEEDS_CHANGES', 'ORDER_TOO_HEAVY'].includes(err.code)
+      setNeedsCartReview(reviewCart)
+      if (reviewCart) await Promise.all([reloadCart(), reloadProducts()])
       setPlacing(false)
       return false
     }
@@ -292,7 +295,7 @@ const Checkout = () => {
     ? { name: `${contact.first_name} ${contact.last_name}`.trim(), email: contact.email.trim() }
     : { name: user?.full_name, email: user?.email }
   // The wallet sheet may open only when the customer's details are complete.
-  const walletProblem = () => (isGuest ? guestProblem() : addressId ? '' : 'Choose a delivery address first.')
+  const walletProblem = () => weightProblem || (isGuest ? guestProblem() : addressId ? '' : 'Choose a delivery address first.')
 
   const field = (name, placeholder, extra = {}) => (
     <input
@@ -386,7 +389,9 @@ const Checkout = () => {
         <div className="text-xl sm:text-2xl mt-4">
           <TextContent text1={'PAYMENT'} text2={'METHOD'} />
         </div>
-        {paymentConfig === null ? (
+        {weightProblem ? (
+          <p role="alert" className="text-sm text-red-700">{weightProblem} <Link to="/cart" className="underline">Review your cart</Link></p>
+        ) : paymentConfig === null ? (
           <p className="text-sm text-gray-500">Loading payment options...</p>
         ) : (
           <>
@@ -409,7 +414,7 @@ const Checkout = () => {
               </div>
             )}
 
-            {payingWithPayPal ? (
+            {payingWithPayPal && !weightProblem ? (
               <PayPalPayment
                 clientId={paymentConfig.paypal.client_id}
                 currency={paymentConfig.paypal.currency}
@@ -510,12 +515,12 @@ const Checkout = () => {
           </p>
         )}
 
-        {payingWithPayPal ? (
+        {payingWithPayPal && !weightProblem ? (
           <p className="mt-8 text-sm text-gray-600">Use the PayPal button on the left to pay. Your order is placed as soon as PayPal confirms the payment.</p>
         ) : (
           <button
             onClick={() => placeOrder()}
-            disabled={!totals || placing}
+            disabled={!totals || placing || Boolean(weightProblem)}
             className="w-full bg-green-600 text-white text-sm mt-8 px-8 py-3 active:bg-green-400 disabled:opacity-50"
           >
             {placing ? 'PLACING ORDER...' : 'PLACE ORDER'}

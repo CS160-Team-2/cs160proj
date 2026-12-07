@@ -10,6 +10,7 @@ import db
 import rules
 from common import MANAGER, STAFF, ApiError, body, current_user, ok, require_int, require_role
 from order_status import change_status
+from scheduling import SCHEDULING_SQL, WAITING_SQL
 from services import mapping
 from services import vehicle as vehicle_service
 
@@ -112,13 +113,7 @@ def trip_json(trip, stops=None):
     }
 
 
-QUEUE_SQL = (
-    "SELECT o.order_id, o.order_number, o.total_weight_lb, o.placed_at, o.unscheduled_reason, "
-    "       TIMESTAMPDIFF(MINUTE, o.placed_at, NOW()) AS waited_minutes "
-    "FROM orders o LEFT JOIN trip_orders t ON t.order_id = o.order_id "
-    "WHERE o.status = 'awaiting_delivery' AND t.order_id IS NULL "
-    "ORDER BY o.placed_at, o.order_id"
-)
+QUEUE_SQL = SCHEDULING_SQL + " ORDER BY placed_at, order_id"
 
 
 def _free_vehicle_ids(cur):
@@ -188,17 +183,10 @@ def _vehicle_rows():
 
 # Waiting orders that cannot be scheduled right now, each with the reason.
 def _scheduling_problems():
-    waiting = db.query_all(QUEUE_SQL)
-    with db.transaction() as cur:
-        no_vehicle_free = not _free_vehicle_ids(cur)
-    problems = []
-    for order in waiting:
-        reason = order["unscheduled_reason"]
-        if reason is None and no_vehicle_free:
-            reason = "No vehicle is free right now"
-        if reason:
-            problems.append({**order, "reason": reason})
-    return problems
+    return db.query_all(
+        f"SELECT w.*, w.unscheduled_reason AS reason FROM ({SCHEDULING_SQL}) w "
+        "WHERE w.unscheduled_reason IS NOT NULL ORDER BY w.placed_at, w.order_id"
+    )
 
 
 # GET /api/admin/delivery/vehicles: Lists vehicles with their limits and current trip.
@@ -229,7 +217,7 @@ def staff_board():
 
 
 def _lock_queue(cur):
-    cur.execute(QUEUE_SQL + " FOR UPDATE")
+    cur.execute(WAITING_SQL + " ORDER BY o.placed_at, o.order_id FOR UPDATE")
     return cur.fetchall()
 
 
