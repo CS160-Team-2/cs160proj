@@ -155,7 +155,21 @@ describe('Inventory', () => {
 
     await user.click(screen.getByRole('button', { name: 'Update stock of Apple' }))
 
-    expect(screen.getByText('Enter a number such as 10 or -3.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a whole number such as 10 or -3.')).toBeInTheDocument()
+  })
+
+  test.each(['2.9', '-2.9'])('rejects a fractional stock adjustment of %s', async (amount) => {
+    const user = userEvent.setup()
+    renderWithProviders(<Inventory />, { route: '/inventory' })
+    await screen.findByText('Apple')
+
+    await user.type(screen.getByLabelText('Change stock of Apple'), amount)
+    await user.selectOptions(screen.getByLabelText('Reason for changing stock of Apple'), 'Count correction')
+    await user.click(screen.getByRole('button', { name: 'Update stock of Apple' }))
+
+    expect(screen.getByText('Enter a whole number such as 10 or -3.')).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith('/api/admin/inventory/1', expect.anything())
+    expect(screen.getByText('5')).toBeInTheDocument()
   })
 
   // E2: the employee must say why the stock changed.
