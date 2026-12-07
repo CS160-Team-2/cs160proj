@@ -269,7 +269,7 @@ A manager restocks from a supplier's CSV on the Inventory page. The file needs t
 
 ## Security
 
-Passwords are hashed (8 to 128 characters), database queries are parameterised, the sign-in cookie is HTTP-only and same-site, and account, cart and order answers are never cached. Failed sign-ins, order look-ups that find nothing, and wrong passwords when changing a password or deleting an account are rate-limited. Details and the steps for HTTPS are in [SETUP.md](SETUP.md#security-and-https).
+Passwords are hashed (8 to 128 characters, no space at either end), database queries are parameterised, the sign-in cookie is HTTP-only and same-site, and account, cart and order answers are never cached. Failed sign-ins, order look-ups that find nothing, and wrong passwords when changing a password or deleting an account are rate-limited. Details and the steps for HTTPS are in [SETUP.md](SETUP.md#security-and-https).
 
 ## Running the tests
 

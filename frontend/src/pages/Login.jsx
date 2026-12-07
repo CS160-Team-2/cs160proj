@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { StoreContext } from '../context/StoreContext'
 import TextContent from '../components/TextContent'
 import { safeNext } from '../redirects'
+import { isPersonName } from '../nameRules'
+import { passwordProblem } from '../passwordRules'
 
 // Sign in or create an account on one page. After signing in, customers
 // go back where they came from (?next=/checkout), or to the shop.
@@ -31,6 +33,14 @@ const Login = () => {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+    if (creating && fullName.trim() && !isPersonName(fullName)) {
+      setError('Enter your name without numbers or symbols.')
+      return
+    }
+    if (creating && passwordProblem(password)) {
+      setError(passwordProblem(password))
+      return
+    }
     setSubmitting(true)
     try {
       const user = creating

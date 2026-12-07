@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+import unicodedata
 from functools import wraps
 
 from flask import jsonify, request, session
@@ -46,6 +47,15 @@ def require_text(data, field, max_length=255):
     if len(value) > max_length:
         raise ApiError(f"{field} must be at most {max_length} characters")
     return value
+
+
+# Text that reads as a person's name: letters of any language and . , ' - (so "Jr." and "III" work), never digits or symbols.
+def require_name(data, field, max_length=120):
+    name = require_text(data, field, max_length)
+    if not any(c.isalpha() for c in name) or any(
+            unicodedata.category(c)[0] not in ("L", "M") and c not in " .,'-’‐‑·" for c in name):
+        raise ApiError("Enter a name without numbers or symbols.", code="INVALID_NAME")
+    return name
 
 
 def optional_text(data, field, max_length=255):

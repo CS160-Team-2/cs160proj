@@ -77,7 +77,7 @@ Everything works with no settings. To change something, copy `docker.env.example
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal sandbox (see [PayPal](#optional-turn-on-paypal-sandbox)) |
 | `MAP_PROVIDER`, `MAPBOX_ACCESS_TOKEN`, `GOOGLE_MAPS_API_KEY` | A live map (see [live mapping](#optional-turn-on-live-mapping)) |
 
-The Mapbox token and the Stripe publishable key are built into the site, so changing them needs the rebuild (`--build`). For a one-off port change you can write `OFS_PORT=8090 docker compose up -d`. The `.env` file is ignored by Git and is never copied into the images.
+**For Stripe's own card form, set all three** (`PAYMENT_GATEWAY=stripe` and both Stripe keys); without them checkout shows the built-in test card form. Keys in `backend/.env` or `frontend/.env` are not read by Docker. The Mapbox token and the Stripe publishable key are built into the site, so changing them needs the rebuild (`--build`). For a one-off port change you can write `OFS_PORT=8090 docker compose up -d`. The `.env` file is ignored by Git and is never copied into the images.
 
 ### If something goes wrong with Docker
 
@@ -405,7 +405,7 @@ What the app already does: passwords are stored hashed, every database query is 
 
 **Rate limits.** Wrong passwords at sign-in, order look-ups that find nothing, and wrong passwords when changing a password or deleting an account are counted; after too many the answer is "Too many … Please wait N minutes" (HTTP 429). Correct tries are never counted. The numbers are in `backend/.env.example`. The counts are kept in the Flask process's memory, so a restart clears them. Behind Apache, set `TRUSTED_PROXIES=1` so each visitor is counted separately.
 
-**Passwords** must be 8 to 128 characters.
+**Passwords** must be 8 to 128 characters and cannot be blank or start or end with a space (spaces inside are fine).
 
 **Putting the site on HTTPS** (a server other than your laptop):
 1. Serve the site over HTTPS (see `deploy/APACHE.md`).

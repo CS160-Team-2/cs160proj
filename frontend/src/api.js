@@ -39,7 +39,9 @@ export async function api(path, { method = 'GET', body } = {}) {
         const error = data.error || {}
         // A 401 on a page that needs sign-in means the session ran out; the store listens and sends the customer to sign in.
         if (response.status === 401 && error.code === 'UNAUTHENTICATED') window.dispatchEvent(new Event(SESSION_EXPIRED))
-        throw new ApiError(error.message || 'Something went wrong', error.code || 'ERROR', response.status)
+        const failure = new ApiError(error.message || 'Something went wrong', error.code || 'ERROR', response.status)
+        failure.details = error
+        throw failure
     }
     return data
 }

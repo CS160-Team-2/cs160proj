@@ -29,7 +29,9 @@ test('stock added in the inventory console shows on the shop without reloading t
     await page.locator('div.fixed').getByRole('link', { name: 'PRODUCTS' }).click()
     await page.getByLabel('Search products').fill('apples')
     await page.getByRole('link', { name: /Organic Apples, 3 lb bag/ }).first().click()
-    await expect(page.getByText('In stock:')).toContainText(String(before + 10))
+    await expect(page).toHaveURL(/\/item\/1$/)
+    // The product's own line comes first; related products below have their own.
+    await expect(page.getByText('In stock:').first()).toContainText(String(before + 10))
   } finally {
     await changeAppleStock(page, -10)
   }

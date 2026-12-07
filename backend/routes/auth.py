@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import db
 import ratelimit
 from common import (ANY_USER, CUSTOMER, MANAGER, ApiError, body, current_user, ok,
-                    optional_text, require_role, require_text, user_json)
+                    optional_text, require_name, require_role, require_text, user_json)
 from routes import cart as cart_routes
 
 auth_bp = Blueprint("auth", __name__)
@@ -31,6 +31,7 @@ def _valid_email(data):
     return email
 
 
+# 8 to 128 characters, not blank and no space at either end; spaces inside are fine, so passphrases work.
 def _valid_password(data, field="password"):
     password = data.get(field)
     if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
@@ -38,6 +39,10 @@ def _valid_password(data, field="password"):
                        code="WEAK_PASSWORD")
     if len(password) > MAX_PASSWORD_LENGTH:
         raise ApiError(f"Password must be at most {MAX_PASSWORD_LENGTH} characters", code="WEAK_PASSWORD")
+    if not password.strip():
+        raise ApiError("Password cannot be only spaces", code="WEAK_PASSWORD")
+    if password != password.strip():
+        raise ApiError("Password cannot start or end with a space", code="WEAK_PASSWORD")
     return password
 
 
@@ -82,7 +87,7 @@ def register():
     data = body()
     email = _valid_email(data)
     password = _valid_password(data)
-    full_name = require_text(data, "full_name", 120)
+    full_name = require_name(data, "full_name")
     phone = optional_text(data, "phone", 30)
 
     user_id = _create_user(email, password, full_name, "customer", phone)
@@ -142,7 +147,7 @@ def update_me():
     changes = {}
 
     if "full_name" in data:
-        changes["full_name"] = require_text(data, "full_name", 120)
+        changes["full_name"] = require_name(data, "full_name")
     if "phone" in data:
         changes["phone"] = optional_text(data, "phone", 30)
     if "email" in data:

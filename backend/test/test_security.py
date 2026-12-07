@@ -250,7 +250,9 @@ def test_hostile_text_in_guest_checkout_never_creates_anything_unsafe(client, pa
 
 def test_a_hostile_name_comes_back_exactly_as_typed_in_an_order(customer, manager):
     payload = "<img src=x onerror=alert(1)>"
-    customer.patch("/api/users/me", json={"full_name": payload})
+    # The API now refuses such a name, so store it directly, as a row saved before the check would be.
+    with database.transaction() as cur:
+        cur.execute("UPDATE users SET full_name = %s WHERE email = 'customer@ofs.test'", (payload,))
     product_id = make_product(stock=10)
     buy(customer, {product_id: 1})
 

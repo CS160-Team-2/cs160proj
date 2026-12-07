@@ -6,7 +6,7 @@ from flask import Blueprint, request
 import db
 import ratelimit
 import rules
-from common import ApiError, body, current_user, ok, require_text, user_json
+from common import ApiError, body, current_user, ok, require_name, require_text, user_json
 from routes import cart as cart_routes
 from routes.addresses import _geocode, _insert, _load, _validated, address_json
 from routes.auth import _load_user, _start_session, _valid_email
@@ -23,8 +23,8 @@ def _contact(data):
     contact = data.get("contact")
     if not isinstance(contact, dict):
         raise ApiError("contact is required")
-    first = require_text(contact, "first_name", 60)
-    last = require_text(contact, "last_name", 60)
+    first = require_name(contact, "first_name", 60)
+    last = require_name(contact, "last_name", 60)
     phone = require_text(contact, "phone", 30)
     if not PHONE_PATTERN.match(phone) or sum(c.isdigit() for c in phone) < 7:
         raise ApiError("Please enter a valid phone number", code="INVALID_PHONE")

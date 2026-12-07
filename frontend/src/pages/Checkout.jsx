@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { StoreContext } from '../context/StoreContext'
 import { api } from '../api'
 import { orderWeightProblem } from '../orderWeight'
+import { isPersonName } from '../nameRules'
+import DeliveryArea from '../components/DeliveryArea'
 import TextContent from '../components/TextContent'
 import ProblemPanel from '../components/ProblemPanel'
 import { CardIcon, LockIcon } from '../components/Icons'
@@ -49,6 +51,7 @@ const passesLuhn = (number) => {
 const cardError = (card) => {
   const number = digitsOnly(card.number)
   if (!card.name.trim()) return 'Enter the name on the card.'
+  if (!isPersonName(card.name)) return 'Enter the name as it appears on the card, without numbers or symbols.'
   if (number.length < 13 || number.length > 19 || !passesLuhn(number)) return 'Enter a valid card number.'
   const match = card.expiry.match(/^(\d{2})\/(\d{2})$/)
   if (!match || Number(match[1]) < 1 || Number(match[1]) > 12) return 'Enter the expiry date as MM/YY.'
@@ -215,6 +218,13 @@ const Checkout = () => {
       setShowNewAddress(false)
       setNewAddress(emptyAddress)
     } catch (err) {
+      // Already saved: pick that one instead of leaving the customer at an error.
+      if (err.code === 'ADDRESS_EXISTS' && addresses.some((a) => a.address_id === err.details?.address_id)) {
+        setAddressId(err.details.address_id)
+        setShowNewAddress(false)
+        setNewAddress(emptyAddress)
+        return
+      }
       setAddressError(err.message)
     }
   }
@@ -222,6 +232,7 @@ const Checkout = () => {
   // Returns the first problem with the guest's details, or an empty string.
   const guestProblem = () => {
     if (!contact.first_name.trim() || !contact.last_name.trim()) return 'Enter your first and last name.'
+    if (!isPersonName(contact.first_name) || !isPersonName(contact.last_name)) return 'Enter your name without numbers or symbols.'
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email.trim())) return 'Enter a valid email address.'
     if (digitsOnly(contact.phone).length < 7) return 'Enter a valid phone number.'
     if (!newAddress.street.trim() || !newAddress.city.trim() || !newAddress.state.trim()) return 'Enter your full delivery address.'
@@ -349,7 +360,7 @@ const Checkout = () => {
               {field('state', 'State', { autoComplete: 'address-level1', maxLength: 50 })}
               {field('zip_code', 'ZIP', { autoComplete: 'postal-code', inputMode: 'numeric' })}
             </div>
-            <p className="text-xs text-gray-500">We deliver within 25 miles of our San Jose store.</p>
+            <DeliveryArea />
           </div>
         )}
 
@@ -374,6 +385,7 @@ const Checkout = () => {
               {field('state', 'State', { autoComplete: 'address-level1', maxLength: 50 })}
               {field('zip_code', 'ZIP', { autoComplete: 'postal-code', inputMode: 'numeric' })}
             </div>
+            <DeliveryArea />
             {addressError && <p className="text-sm text-red-600" role="alert">{addressError}</p>}
             <div className="flex gap-3">
               <button type="submit" className="bg-green-600 text-white text-sm px-6 py-2 active:bg-green-400">Save address</button>
@@ -442,6 +454,7 @@ const Checkout = () => {
               <input
                 className="border border-gray-300 rounded py-1.5 px-3.5 w-full"
                 placeholder="Name on card"
+                maxLength={120}
                 autoComplete="off"
                 value={card.name}
                 onChange={(e) => setCard({ ...card, name: e.target.value })}

@@ -1,10 +1,11 @@
 import React from 'react'
-import { describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Products from '../../src/pages/Products'
 import { StoreContext } from '../../src/context/StoreContext'
+import { clearProductView } from '../../src/productView'
 
 const product = (product_id, name, category, price) => ({
   product_id,
@@ -27,11 +28,43 @@ const products = [
 const renderProducts = () =>
   render(
     <MemoryRouter>
-      <StoreContext.Provider value={{ products, productsLoading: false, currency: '$' }}>
+      <StoreContext.Provider value={{ products, productsLoading: false, currency: '$', user: null }}>
         <Products />
       </StoreContext.Provider>
     </MemoryRouter>
   )
+
+beforeEach(() => clearProductView())
+
+describe('Products filters', () => {
+  test('ticking a box filters at once and unticking brings everything back, with no buttons', async () => {
+    const user = userEvent.setup()
+    renderProducts()
+
+    await user.click(screen.getByLabelText('Vegetables'))
+    expect(screen.queryByText('Fuji Apple')).not.toBeInTheDocument()
+
+    await user.click(screen.getByLabelText('Vegetables'))
+    expect(screen.getByText('Fuji Apple')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /apply filters|clear filters/i })).not.toBeInTheDocument()
+  })
+
+  test('the choices are still there when the page is shown again, until they are cleared', async () => {
+    const user = userEvent.setup()
+    const first = renderProducts()
+    await user.click(screen.getByLabelText('Vegetables'))
+    first.unmount()
+
+    const second = renderProducts()
+    expect(screen.getByLabelText('Vegetables')).toBeChecked()
+    expect(screen.queryByText('Fuji Apple')).not.toBeInTheDocument()
+    second.unmount()
+
+    clearProductView()
+    renderProducts()
+    expect(screen.getByLabelText('Vegetables')).not.toBeChecked()
+  })
+})
 
 describe('Products search', () => {
   test('narrows the list as the shopper types, ignoring capitals', async () => {
@@ -51,7 +84,6 @@ describe('Products search', () => {
 
     await user.type(screen.getByLabelText('Search products'), 'c')
     await user.click(screen.getByLabelText('Vegetables'))
-    await user.click(screen.getByRole('button', { name: 'Apply Filters' }))
 
     expect(screen.getByText('Broccoli Crown')).toBeInTheDocument()
     expect(screen.queryByText('Fuji Apple')).not.toBeInTheDocument()

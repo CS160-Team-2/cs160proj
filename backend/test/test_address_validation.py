@@ -44,6 +44,9 @@ def test_a_signed_in_customer_cannot_save_a_made_up_address(customer, mapbox):
 
 
 def test_a_real_address_is_still_saved_with_its_coordinates(customer, mapbox):
+    # The demo customer already has this address, and the same one cannot be saved twice.
+    customer.delete(f"/api/users/me/addresses/{CUSTOMER_ADDRESS_ID}")
+
     response = customer.post("/api/users/me/addresses", json=REAL)
 
     assert response.status_code == 201

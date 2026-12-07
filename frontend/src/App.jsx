@@ -23,6 +23,7 @@ import NotFound from './pages/NotFound'
 import EmployeeOrders from './pages/EmployeeOrders'
 import ErrorBoundary from './components/ErrorBoundary'
 import { isProtectedPath, loginUrl } from './redirects'
+import { clearProductView } from './productView'
 
 const App = () => {
 
@@ -37,6 +38,11 @@ const App = () => {
 
   useEffect(() => {
     window.scrollTo(0, 0)
+  }, [pathname])
+
+  // Filters survive a look at a product and back; going anywhere else forgets them.
+  useEffect(() => {
+    if (pathname !== '/products' && !pathname.startsWith('/item/')) clearProductView()
   }, [pathname])
 
   return (

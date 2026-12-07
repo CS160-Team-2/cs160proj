@@ -4,6 +4,9 @@ import { loginUrl } from '../redirects'
 import { StoreContext } from '../context/StoreContext'
 import { api } from '../api'
 import TextContent from '../components/TextContent'
+import { isPersonName } from '../nameRules'
+import DeliveryArea from '../components/DeliveryArea'
+import { passwordProblem } from '../passwordRules'
 
 const emptyAddress = { street: '', city: '', state: 'CA', zip_code: '' }
 
@@ -37,6 +40,10 @@ const Details = ({ user, updateUser }) => {
     event.preventDefault()
     if (!form.full_name.trim()) {
       setMessage({ text: 'Enter your name.', error: true })
+      return
+    }
+    if (!isPersonName(form.full_name)) {
+      setMessage({ text: 'Enter your name without numbers or symbols.', error: true })
       return
     }
     setBusy(true)
@@ -88,8 +95,8 @@ const Password = () => {
   // Checks the new password, then sends the change to the backend.
   const save = async (event) => {
     event.preventDefault()
-    if (form.next.length < 8) {
-      setMessage({ text: 'The new password must be at least 8 characters.', error: true })
+    if (passwordProblem(form.next)) {
+      setMessage({ text: passwordProblem(form.next), error: true })
       return
     }
     if (form.next !== form.again) {
@@ -162,7 +169,7 @@ const AddressForm = ({ initial, submitLabel, onSubmit, onCancel }) => {
         <input className={inputClass} placeholder="State" aria-label="State" autoComplete="address-level1" maxLength={50} value={form.state} onChange={change('state')} />
         <input className={inputClass} placeholder="ZIP" aria-label="ZIP" autoComplete="postal-code" inputMode="numeric" value={form.zip_code} onChange={change('zip_code')} />
       </div>
-      <p className="text-xs text-gray-500">We deliver within 25 miles of our San Jose store.</p>
+      <DeliveryArea />
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex gap-3">
         <button type="submit" disabled={busy} className="bg-green-600 text-white text-sm px-6 py-2 active:bg-green-400 disabled:opacity-60">{busy ? 'Saving...' : submitLabel}</button>

@@ -41,7 +41,27 @@ def _validated(data):
     }
     if not re.fullmatch(r"\d{5}(-\d{4})?", values["zip_code"]):
         raise ApiError("zip_code must be five digits, like 95192", code="INVALID_ZIP")
+    # Everywhere within the delivery radius of the San Jose store is in California.
+    if values["state"].replace(".", "").casefold() not in ("ca", "california"):
+        raise ApiError("We only deliver in California. Enter CA as the state.", code="INVALID_STATE")
+    values["state"] = "CA"
     return values
+
+
+# What makes two addresses the same place: capitals, spacing, periods, commas and ZIP+4 are ignored.
+def _place_key(address):
+    clean = lambda text: " ".join(re.sub(r"[.,]", " ", text).casefold().split())
+    return clean(address["street"]), clean(address["city"]), address["zip_code"][:5]
+
+
+# Refuses an address already saved; locking the customer's row stops two quick saves from both getting through.
+def _refuse_duplicate(cur, user_id, values, editing_id=None):
+    cur.execute("SELECT user_id FROM users WHERE user_id = %s FOR UPDATE", (user_id,))
+    cur.execute("SELECT address_id, street, city, zip_code FROM addresses WHERE user_id = %s AND is_deleted = FALSE",
+                (user_id,))
+    for row in cur.fetchall():
+        if row["address_id"] != editing_id and _place_key(row) == _place_key(values):
+            raise ApiError("You have already saved that address.", 409, "ADDRESS_EXISTS", address_id=row["address_id"])
 
 
 def _geocode(values):
@@ -91,6 +111,7 @@ def add_address():
     values = _validated(body())
     point = _geocode(values)
     with db.transaction() as cur:
+        _refuse_duplicate(cur, current_user()["user_id"], values)
         address_id = _insert(cur, current_user()["user_id"], values, point)
     return ok(201, address=address_json(_load(address_id)))
 
@@ -110,6 +131,7 @@ def edit_address(address_id):
 
     used = db.query_one("SELECT 1 AS used FROM orders WHERE address_id = %s LIMIT 1", (address_id,))
     with db.transaction() as cur:
+        _refuse_duplicate(cur, user_id, values, editing_id=address_id)
         if used:
             cur.execute("UPDATE addresses SET is_deleted = TRUE WHERE address_id = %s", (address_id,))
             address_id = _insert(cur, user_id, values, point)

@@ -34,4 +34,5 @@ RUN useradd --create-home ofs && chown -R ofs:ofs /app
 USER ofs
 WORKDIR /app/backend
 EXPOSE 5001
-CMD ["waitress-serve", "--listen=0.0.0.0:5001", "app:app"]
+# Keep the visitor address Apache forwards (only Apache can reach this port); TRUSTED_PROXIES in compose.yaml reads it.
+CMD ["waitress-serve", "--listen=0.0.0.0:5001", "--no-clear-untrusted-proxy-headers", "app:app"]

@@ -1,6 +1,6 @@
 import React from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Checkout from '../../src/pages/Checkout'
@@ -126,6 +126,45 @@ describe('Checkout', () => {
     mockApi()
   })
 
+  test.each(['21342137o492421342', '!!!!!'])('refuses %s as the name on the card and places no order', async (name) => {
+    const user = userEvent.setup()
+    renderCheckout()
+    const button = await readyButton()
+    await fillCard(user)
+    await user.clear(screen.getByPlaceholderText('Name on card'))
+    await user.type(screen.getByPlaceholderText('Name on card'), name)
+    await user.click(button)
+
+    expect(screen.getByText('Enter the name as it appears on the card, without numbers or symbols.')).toBeInTheDocument()
+    expect(api.mock.calls.some(([path]) => path === '/api/orders')).toBe(false)
+  })
+
+  test('accepts a card name with a suffix such as Jr.', async () => {
+    const user = userEvent.setup()
+    renderCheckout()
+    const button = await readyButton()
+    await fillCard(user)
+    await user.clear(screen.getByPlaceholderText('Name on card'))
+    await user.type(screen.getByPlaceholderText('Name on card'), "John O'Brien Jr.")
+    await user.click(button)
+
+    expect(await screen.findByText('Order confirmation')).toBeInTheDocument()
+  })
+
+  test('the delivery area is stated on the guest form and on a signed-in customer\'s new address form', async () => {
+    const note = 'We only deliver within a 25-mile radius of our store at 1 Washington Sq, San Jose, CA 95192.'
+    const guest = userEvent.setup()
+    renderCheckout({ user: null, guestCheckout: vi.fn() })
+    await readyButton()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    cleanup()
+
+    renderCheckout()
+    await readyButton()
+    await guest.click(screen.getByText('+ Add a new address'))
+    expect(screen.getByText(note)).toBeInTheDocument()
+  })
+
   test('signed-out visitors get the guest checkout form', async () => {
     renderCheckout({ user: null, guestCheckout: vi.fn() })
     await readyButton()
@@ -153,7 +192,7 @@ describe('Checkout', () => {
     renderCheckout({ user: null, guestCheckout: vi.fn() })
     await readyButton()
 
-    expect(screen.getByText('We deliver within 25 miles of our San Jose store.')).toBeInTheDocument()
+    expect(screen.getByText('We only deliver within a 25-mile radius of our store at 1 Washington Sq, San Jose, CA 95192.')).toBeInTheDocument()
   })
 
   test('a guest can place an order without signing in', async () => {

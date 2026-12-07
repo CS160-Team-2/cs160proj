@@ -108,7 +108,11 @@ def test_search_uses_guest_contact_email_not_the_private_placeholder(client, man
 
 def test_percent_underscore_and_escape_characters_are_literal_searches(customer, client, manager):
     placed_order(customer)
-    guest = place_guest_order(client, first_name="Rate%_!Team")
+    guest = place_guest_order(client)
+    # Names with symbols are refused at checkout, so write this one straight into the order's customer row.
+    with database.transaction() as cur:
+        cur.execute("UPDATE users u JOIN orders o ON o.user_id = u.user_id SET u.full_name = 'Rate%%_!Team' "
+                    "WHERE o.order_id = %s", (guest["order_id"],))
     for query in ("%", "_", "!", "%_!"):
         found = find_orders(manager, q=query)
         assert [row["order_id"] for row in found] == [guest["order_id"]]

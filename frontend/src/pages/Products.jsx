@@ -1,7 +1,9 @@
-import React, { useContext, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import { StoreContext } from '../context/StoreContext'
 import TextContent from '../components/TextContent'
 import StoreItem from '../components/StoreItem'
+import { orderForShop, shopOrderSeed } from '../productOrder'
+import { savedProductView, saveProductView } from '../productView'
 
 const priceRanges = [
   { label: 'Under $3', min: 0, max: 3 },
@@ -10,51 +12,31 @@ const priceRanges = [
   { label: '$7 & above', min: 7, max: Infinity },
 ]
 
-// Returns a randomly ordered copy of the list (the default sort).
-const shuffle = (list) => {
-  const result = [...list]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
-}
-
 // The Products page: search, filters, sorting and the product grid.
 const Products = () => {
 
-  const { products, productsLoading } = useContext(StoreContext)
+  const { products, productsLoading, user, accountError } = useContext(StoreContext)
 
   const [showFilter, setShowFilter] = useState(false)
-  const [categories, setCategories] = useState([])
-  const [ranges, setRanges] = useState([])
-  const [appliedCategories, setAppliedCategories] = useState([])
-  const [appliedRanges, setAppliedRanges] = useState([])
-  const [sortType, setSortType] = useState('random')
-  const [search, setSearch] = useState('')
+  const [categories, setCategories] = useState(() => savedProductView().categories)
+  const [ranges, setRanges] = useState(() => savedProductView().ranges)
+  const [sortType, setSortType] = useState(() => savedProductView().sortType)
+  const [search, setSearch] = useState(() => savedProductView().search)
 
-  const shuffled = useMemo(() => shuffle(products), [products])
+  useEffect(() => {
+    saveProductView({ categories, ranges, sortType, search })
+  }, [categories, ranges, sortType, search])
 
-  const categoryList = [...new Set(products.map((item) => item.category))].sort()
+  // Wait to learn who is shopping, so the list does not rearrange itself a moment after appearing.
+  const waitingForUser = user === undefined && !accountError
+  const ordered = useMemo(() => orderForShop(products, shopOrderSeed(user)), [products, user?.user_id, user?.is_guest])
 
-  // Adds or removes a value in a list of ticked filters.
+  // A ticked category stays listed even if its last product is gone, so it can still be unticked.
+  const categoryList = [...new Set([...products.map((item) => item.category), ...categories])].sort()
+
+  // Adds or removes a value in a list of ticked filters; the list below changes at once.
   const toggle = (value, list, setList) => {
     setList(list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value])
-  }
-
-  // Applies the ticked filters to the product list.
-  const applyFilters = () => {
-    setAppliedCategories(categories)
-    setAppliedRanges(ranges)
-    setShowFilter(false)
-  }
-
-  // Unticks and clears all filters.
-  const clearFilters = () => {
-    setCategories([])
-    setRanges([])
-    setAppliedCategories([])
-    setAppliedRanges([])
   }
 
   // Same rule as the backend's ?search=: the name contains it (ignoring capitals), or the product number matches.
@@ -62,12 +44,12 @@ const Products = () => {
   // A plain number (12 or #12) also finds the product with that number.
   const productNumber = /^#?\d{1,9}$/.test(query) ? String(Number(query.replace('#', ''))) : null
 
-  let visible = shuffled.filter((item) => {
+  let visible = ordered.filter((item) => {
     if (query && !item.name.toLowerCase().includes(query) && String(item.product_id) !== productNumber) return false
-    if (appliedCategories.length > 0 && !appliedCategories.includes(item.category)) return false
-    if (appliedRanges.length > 0) {
+    if (categories.length > 0 && !categories.includes(item.category)) return false
+    if (ranges.length > 0) {
       const price = Number(item.price)
-      const inRange = appliedRanges.some((label) => {
+      const inRange = ranges.some((label) => {
         const range = priceRanges.find((entry) => entry.label === label)
         return price >= range.min && price < range.max
       })
@@ -117,13 +99,6 @@ const Products = () => {
             ))}
           </div>
         </div>
-
-        <div className={`flex flex-col items-start gap-3 ${showFilter ? '' : 'hidden'} sm:flex`}>
-          <button onClick={applyFilters} className="bg-green-600 text-white px-8 py-2 text-sm active:bg-green-400">Apply Filters</button>
-          {(categories.length > 0 || ranges.length > 0 || appliedCategories.length > 0 || appliedRanges.length > 0) && (
-            <button onClick={clearFilters} className="text-sm text-green-600 underline">Clear filters</button>
-          )}
-        </div>
       </div>
 
       <div className="flex-1">
@@ -153,7 +128,7 @@ const Products = () => {
           </div>
         </div>
 
-        {productsLoading ? (
+        {productsLoading || waitingForUser ? (
           <p className="py-16 text-center text-gray-500">Loading products...</p>
         ) : visible.length === 0 ? (
           <p className="py-16 text-center text-gray-500">
