@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 FREE_DELIVERY_LIMIT_LB = Decimal("20.00")
 DELIVERY_CHARGE = Decimal("10.00")
 CENTS = Decimal("0.01")
+MAX_ORDER_WEIGHT_LB = Decimal("200.00")
 
 SERVICE_RADIUS_MILES = Decimal(os.environ.get("SERVICE_RADIUS_MILES", "25"))
 
@@ -21,6 +22,16 @@ def calculate_total_weight(lines):
     for line in lines:
         total += Decimal(line["unit_weight_lb"]) * line["quantity"]
     return total.quantize(CENTS, rounding=ROUND_HALF_UP)
+
+
+# A single order must fit the delivery system's 200 lb trip limit.
+def order_weight_problem(total_weight_lb):
+    weight = Decimal(total_weight_lb)
+    if weight > MAX_ORDER_WEIGHT_LB:
+        return (f"Your order weighs {weight:.2f} lb. The delivery limit is "
+                f"{MAX_ORDER_WEIGHT_LB:g} lb per order. Remove at least "
+                f"{weight - MAX_ORDER_WEIGHT_LB:.2f} lb to continue.")
+    return None
 
 
 # Free below 20 lb, $10.00 at 20 lb or more.

@@ -4,11 +4,13 @@ import { StoreContext } from '../context/StoreContext'
 import CartTotal from '../components/CartTotal'
 import { TrashIcon } from '../components/Icons'
 import ProblemPanel from '../components/ProblemPanel'
+import { orderWeightProblem } from '../orderWeight'
 
 const Cart = () => {
 
   const { currency, cart, cartError, reloadCart, cartItems: cartData, updateQuantity, removeFromCart } = useContext(StoreContext)
   const [message, setMessage] = useState('')
+  const weightProblem = orderWeightProblem(cart)
 
   const change = async (action) => {
     const result = await action
@@ -38,6 +40,7 @@ const Cart = () => {
         </div>
       ) : (
         <>
+          {weightProblem && <p role="alert" className="mb-3 text-sm text-red-700">{weightProblem}</p>}
           {message && <p className="mb-3 text-sm text-red-600">{message}</p>}
           <div>
             {cartData.map((item) => (
@@ -79,10 +82,10 @@ const Cart = () => {
             <div className="w-full sm:w-[450px]">
               <CartTotal />
               <div className="w-full text-end">
-                {cart.can_check_out ? (
+                {cart.can_check_out && !weightProblem ? (
                   <Link to="/checkout" className="inline-block bg-green-600 text-white text-sm my-8 px-8 py-3 active:bg-green-400">PROCEED TO CHECKOUT</Link>
                 ) : (
-                  <p className="my-8 text-sm text-red-600">Please fix the items marked above before checking out.</p>
+                  <p className="my-8 text-sm text-red-600">{weightProblem ? 'Reduce the quantity or remove items to continue.' : 'Please fix the items marked above before checking out.'}</p>
                 )}
               </div>
             </div>

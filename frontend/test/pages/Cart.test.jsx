@@ -256,3 +256,23 @@ describe('Cart', () => {
     ).not.toBeInTheDocument()
   })
 })
+describe('Cart delivery weight limit', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  test.each(['200.01', '206.40', '250.00'])('blocks checkout for %s lb and explains how to recover', async (weight) => {
+    mockApi({ ...filledCart, total_weight_lb: weight })
+    renderWithProviders(<Cart />, { route: '/cart' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('200')
+    expect(screen.queryByRole('link', { name: 'PROCEED TO CHECKOUT' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Apple' })).toBeEnabled()
+  })
+
+  test('quantity reduction clears the warning and restores checkout', async () => {
+    mockApi({ ...filledCart, total_weight_lb: '206.40', can_check_out: false })
+    renderWithProviders(<Cart />, { route: '/cart' })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '3' } })
+    expect(await screen.findByRole('link', { name: 'PROCEED TO CHECKOUT' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

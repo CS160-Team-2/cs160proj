@@ -118,6 +118,7 @@ def _raise_if_problems(lines):
     if problems:
         raise ApiError("Some items in your cart can no longer be bought as they are",
                        409, "CART_NEEDS_CHANGES", items=problems)
+    cart_routes.check_order_weight(lines)
 
 
 # GET /api/payments/config: Public: which card gateway is on (fake or stripe), its currency, and whether PayPal is offered.
