@@ -1,6 +1,7 @@
 import difflib
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -9,6 +10,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+log = logging.getLogger(__name__)
 
 # The provider could not be reached or could not plan the route.
 class MappingError(Exception):
@@ -109,6 +111,108 @@ def address_matches(typed_street, typed_city, typed_state, typed_zip,
         return True
     return city_ok or zip_ok
 
+# Checking that a street is real, using OpenStreetMap (free, no key needed).
+OSM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
+
+# OpenStreetMap asks every app to say who it is.
+OSM_USER_AGENT = "OFS-CS160-Team2/1.0 (SJSU class project)"
+
+# Answers we already got, so we don't ask OpenStreetMap the same question twice.
+_osm_answers = {}
+
+
+def _typed_street_name(street):
+    """Return just the street name, e.g. "123 Fake Street Apt 4" -> "fake street"."""
+    words = _words(street)
+
+    # Drop apartment details: everything from "apt", "unit", "#", ... onward.
+    for index, word in enumerate(words):
+        if word in _UNIT_WORDS or word == "#":
+            words = words[:index]
+            break
+
+    # Drop the house number at the start, e.g. "123".
+    if words and re.fullmatch(r"\d+[a-z]?", words[0]):
+        words = words[1:]
+
+    return " ".join(words)
+
+
+def _ask_openstreetmap(street_name, city, state):
+    """Search OpenStreetMap for the street. Returns a list of results (may be empty)."""
+    query = urllib.parse.urlencode({
+        "street": street_name,
+        "city": city,
+        "state": state,
+        "country": "us",
+        "format": "jsonv2",
+        "addressdetails": 1,
+        "limit": 10,
+    })
+    headers = {"User-Agent": OSM_USER_AGENT, "Accept-Language": "en"}
+    results = _request_json(f"{OSM_SEARCH_URL}?{query}", headers=headers)
+    if not isinstance(results, list):
+        return []
+    return results
+
+
+def _result_matches(result, typed_street, typed_city):
+    """True if one OpenStreetMap result is the street the customer typed, in their city."""
+    address = result.get("address") or {}
+
+    # The street name OpenStreetMap found, compared with the one the customer typed.
+    found_street = address.get("road") or result.get("name") or ""
+    _, typed_name, typed_suffix = _street_parts(typed_street)
+    _, found_name, found_suffix = _street_parts(found_street)
+    if not _similar(typed_name, found_name):
+        return False
+
+    # "Street" vs "Avenue" etc. must agree when both are given.
+    if typed_suffix and found_suffix and typed_suffix != found_suffix:
+        return False
+
+    # The city must agree too (when OpenStreetMap tells us the city).
+    found_city = (address.get("city") or address.get("town") or address.get("village")
+                  or address.get("hamlet") or address.get("suburb") or "")
+    if found_city and not _similar(typed_city, found_city):
+        return False
+
+    return True
+
+
+def osm_street_exists(street, city, state):
+    """
+    Ask OpenStreetMap whether this street exists in this city.
+
+    Returns:
+        True  - the street exists
+        False - OpenStreetMap does not know this street (probably made up)
+        None  - we could not reach OpenStreetMap (e.g. no internet)
+    """
+    street_name = _typed_street_name(street)
+    if not street_name:
+        return False
+
+    # Already asked about this street in this city? Reuse the answer.
+    key = (street_name, city.strip().lower(), state.strip().lower())
+    if key in _osm_answers:
+        return _osm_answers[key]
+
+    try:
+        results = _ask_openstreetmap(street_name, city, state)
+    except MappingError as error:
+        # No internet or OpenStreetMap is down: don't block the customer.
+        log.warning("Could not check the street with OpenStreetMap, accepting it: %s", error)
+        return None
+
+    exists = False
+    for result in results:
+        if _result_matches(result, street, city):
+            exists = True
+            break
+
+    _osm_answers[key] = exists
+    return exists
 
 # Deterministic stand-in for a real mapping service.
 class FakeMapProvider:
@@ -118,6 +222,7 @@ class FakeMapProvider:
 
     def __init__(self):
         self.calls = []
+        self.street_check = os.environ.get("ADDRESS_CHECK", "osm").strip().lower()
 
     def geocode(self, street, city, state, zip_code):
         self.calls.append(("geocode", street, zip_code))
@@ -125,6 +230,8 @@ class FakeMapProvider:
         if (not re.fullmatch(r"\d{5}(-\d{4})?", zip_code.strip())
                 or not re.search(r"\d", street)
                 or "nowhere" in text.lower()):
+            return None
+        if self.street_check == "osm" and osm_street_exists(street, city, state) is False:
             return None
 
         digest = hashlib.sha256(text.lower().encode()).digest()

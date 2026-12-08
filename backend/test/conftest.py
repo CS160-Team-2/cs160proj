@@ -2,6 +2,8 @@ import os
 
 os.environ["MYSQL_DATABASE"] = os.environ.get("TEST_MYSQL_DATABASE", "ofs_test")
 os.environ["VEHICLE_SIMULATION_SECONDS"] = "0"
+# Tests never call OpenStreetMap; test_osm_street_check.py turns the check on with a stand-in answer.
+os.environ["ADDRESS_CHECK"] = "off"
 
 import uuid                                            # noqa: E402
 from decimal import Decimal                           # noqa: E402
