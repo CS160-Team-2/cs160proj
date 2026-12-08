@@ -9,6 +9,7 @@ import ManagerLayout from '../components/ManagerLayout'
 import { StockChange, LowStockLevel } from '../components/StockControls'
 import StockHistory from '../components/StockHistory'
 import { loginUrl } from '../redirects'
+import { MAX_ORDER_WEIGHT_LB } from '../orderWeight'
 
 // Uploads a product picture as form data.
 const uploadImage = (productId, file) => {
@@ -108,6 +109,10 @@ const ProductForm = ({ initial, categories, withStock, submitLabel, onSubmit, on
       setError('Weight is required and must be greater than 0.')
       return
     }
+    if (Number(values.weight) > MAX_ORDER_WEIGHT_LB) {
+      setError(`Product weight cannot exceed ${MAX_ORDER_WEIGHT_LB} lb, the delivery limit.`)
+      return
+    }
     if (!values.category) {
       setError('Choose a category.')
       return
@@ -161,6 +166,7 @@ const ProductForm = ({ initial, categories, withStock, submitLabel, onSubmit, on
         type="number"
         step="0.01"
         min="0"
+        max={MAX_ORDER_WEIGHT_LB}
         placeholder="Weight in lb (required)"
         aria-label="Weight in lb"
         value={form.weight}

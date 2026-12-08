@@ -325,6 +325,27 @@ describe('Inventory', () => {
     expect(api).not.toHaveBeenCalledWith('/api/admin/products', expect.anything())
   })
 
+  test.each(['add', 'edit'])('rejects an overweight product when staff %s it', async (action) => {
+    const user = userEvent.setup()
+    renderWithProviders(<Inventory />, { route: '/inventory' })
+    await screen.findByText('Apple')
+
+    const adding = action === 'add'
+    await user.click(screen.getByRole('button', { name: adding ? 'ADD PRODUCT' : 'EDIT' }))
+    if (adding) {
+      await user.type(screen.getByLabelText('Product name'), 'Pear')
+      await user.selectOptions(screen.getByLabelText('Category'), 'Fruits')
+      await user.type(screen.getByLabelText('Price'), '3.25')
+    }
+    const weight = screen.getByLabelText('Weight in lb')
+    await user.clear(weight)
+    await user.type(weight, '200.01')
+    await user.click(screen.getByRole('button', { name: adding ? 'ADD' : 'SAVE' }))
+
+    expect(screen.getByText('Product weight cannot exceed 200 lb, the delivery limit.')).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(adding ? '/api/admin/products' : '/api/admin/products/1', expect.anything())
+  })
+
   test('edits a product price and weight', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Inventory />, { route: '/inventory' })
