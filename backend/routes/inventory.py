@@ -3,6 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from flask import Blueprint, request
 
 import db
+from rules import MAX_ORDER_WEIGHT_LB
 from manifest import normalize
 from common import (STAFF, ApiError, body, current_user, ok, optional_text,
                     query_arg_int, require_decimal, require_int, require_role, require_text)
@@ -10,7 +11,6 @@ from common import (STAFF, ApiError, body, current_user, ok, optional_text,
 inventory_bp = Blueprint("inventory", __name__)
 
 MAX_PRICE = Decimal("99999999.99")
-MAX_WEIGHT = Decimal("2000.00")
 MAX_INVENTORY_INT = 2147483647
 
 AVAILABILITY_FILTERS = {
@@ -75,12 +75,17 @@ def _require_unused_name(name, own_product_id=None):
                            409, "DUPLICATE_PRODUCT_NAME")
 
 
+def _check_delivery_weight(weight):
+    if weight > MAX_ORDER_WEIGHT_LB:
+        raise ApiError(f"Product weight cannot exceed {MAX_ORDER_WEIGHT_LB:g} lb, the delivery limit",
+                       code="INVALID_WEIGHT")
+
+
 def _weight(data):
     weight = require_decimal(data, "unit_weight_lb")
     if weight <= 0:
         raise ApiError("Weight must be greater than zero", code="INVALID_WEIGHT")
-    if weight > MAX_WEIGHT:
-        raise ApiError(f"Weight cannot exceed {MAX_WEIGHT}", code="INVALID_WEIGHT")
+    _check_delivery_weight(weight)
     weight = weight.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if weight == 0:
         raise ApiError("Weight must round to at least 0.01 lb", code="INVALID_WEIGHT")
@@ -138,7 +143,7 @@ def add_product():
 @inventory_bp.patch("/api/admin/products/<int:product_id>")
 @require_role(*STAFF)
 def edit_product(product_id):
-    _load(product_id)
+    product = _load(product_id)
     data = body()
     changes = {}
 
@@ -158,6 +163,8 @@ def edit_product(product_id):
     if "is_listed" in data:
         if not isinstance(data["is_listed"], bool):
             raise ApiError("is_listed must be true or false")
+        if data["is_listed"]:
+            _check_delivery_weight(changes.get("unit_weight_lb", product["unit_weight_lb"]))
         changes["is_listed"] = data["is_listed"]
 
     if not changes:
