@@ -171,13 +171,13 @@ def test_product_price_is_rounded_to_database_precision(employee):
 
 def test_product_accepts_numeric_limits(employee):
     response = employee.post("/api/admin/products", json={
-        **NEW_PRODUCT, "price": "99999999.99", "unit_weight_lb": "2000.00",
+        **NEW_PRODUCT, "price": "99999999.99", "unit_weight_lb": "200.00",
         "initial_stock": 2147483647, "low_stock_threshold": 2147483647,
     })
     assert response.status_code == 201
     product = response.json["product"]
     assert product["price"] == "99999999.99"
-    assert product["unit_weight_lb"] == "2000.00"
+    assert product["unit_weight_lb"] == "200.00"
     assert product["stock"] == product["low_stock_threshold"] == 2147483647
     change = employee.get(f"/api/admin/inventory/{product['product_id']}/changes").json["changes"][0]
     assert change["new_quantity"] == change["change_qty"] == 2147483647
@@ -192,6 +192,7 @@ def test_small_weight_that_rounds_to_one_hundredth_is_accepted(employee):
 @pytest.mark.parametrize("payload,code", [
     ({"price": "100000000"}, "INVALID_PRICE"),
     ({"unit_weight_lb": "0.001"}, "INVALID_WEIGHT"),
+    ({"unit_weight_lb": "200.01"}, "INVALID_WEIGHT"),
 ])
 def test_invalid_product_edit_preserves_saved_values(employee, payload, code):
     response = employee.patch(f"/api/admin/products/{APPLES_ID}", json=payload)
@@ -201,10 +202,28 @@ def test_invalid_product_edit_preserves_saved_values(employee, payload, code):
     assert product["price"] == "6.49" and product["unit_weight_lb"] == "3.00"
 
 
+def test_legacy_overweight_product_must_be_corrected_before_relisting(employee):
+    product_url = f"/api/admin/products/{APPLES_ID}"
+    with database.transaction() as cur:
+        cur.execute("UPDATE products SET unit_weight_lb = 250, is_listed = FALSE WHERE product_id = %s",
+                    (APPLES_ID,))
+
+    response = employee.patch(product_url, json={"is_listed": True})
+    assert response.status_code == 400
+    assert error_code(response) == "INVALID_WEIGHT"
+    assert not database.query_one("SELECT is_listed FROM products WHERE product_id = %s",
+                                  (APPLES_ID,))["is_listed"]
+
+    response = employee.patch(product_url, json={"is_listed": True, "unit_weight_lb": "200.00"})
+    assert response.status_code == 200
+    assert response.json["product"]["is_listed"] is True
+    assert response.json["product"]["unit_weight_lb"] == "200.00"
+
+
 # Unstorable input should be a client error, not a database-driven 500.
 @pytest.mark.parametrize("payload", [
     {"price": "100000000"}, {"price": "NaN"},
-    {"unit_weight_lb": "0.001"}, {"unit_weight_lb": "2000.01"},
+    {"unit_weight_lb": "0.001"}, {"unit_weight_lb": "200.01"},
     {"unit_weight_lb": "Infinity"}, {"initial_stock": True},
     {"initial_stock": 1.5}, {"initial_stock": 2147483648},
     {"low_stock_threshold": 2147483648},

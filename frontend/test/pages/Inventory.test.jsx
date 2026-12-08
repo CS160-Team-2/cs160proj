@@ -1,6 +1,6 @@
 import React from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import Inventory from '../../src/pages/Inventory'
@@ -117,6 +117,26 @@ describe('Inventory', () => {
     expect(screen.getByText('5')).toBeInTheDocument()
   })
 
+  test('refreshes stock while the page is open and when the tab regains focus', async () => {
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        renderWithProviders(<Inventory />, { route: '/inventory' })
+      })
+      expect(screen.getByText('5')).toBeInTheDocument()
+
+      products[0].stock = 3
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      expect(screen.getByText('3')).toBeInTheDocument()
+
+      products[0].stock = 7
+      await act(async () => { fireEvent.focus(window) })
+      expect(screen.getByText('7')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('adding stock sends the change and shows the new amount', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Inventory />, { route: '/inventory' })
@@ -155,7 +175,21 @@ describe('Inventory', () => {
 
     await user.click(screen.getByRole('button', { name: 'Update stock of Apple' }))
 
-    expect(screen.getByText('Enter a number such as 10 or -3.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a whole number such as 10 or -3.')).toBeInTheDocument()
+  })
+
+  test.each(['2.9', '-2.9'])('rejects a fractional stock adjustment of %s', async (amount) => {
+    const user = userEvent.setup()
+    renderWithProviders(<Inventory />, { route: '/inventory' })
+    await screen.findByText('Apple')
+
+    await user.type(screen.getByLabelText('Change stock of Apple'), amount)
+    await user.selectOptions(screen.getByLabelText('Reason for changing stock of Apple'), 'Count correction')
+    await user.click(screen.getByRole('button', { name: 'Update stock of Apple' }))
+
+    expect(screen.getByText('Enter a whole number such as 10 or -3.')).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith('/api/admin/inventory/1', expect.anything())
+    expect(screen.getByText('5')).toBeInTheDocument()
   })
 
   // E2: the employee must say why the stock changed.
@@ -289,6 +323,27 @@ describe('Inventory', () => {
 
     expect(screen.getByText('Weight is required and must be greater than 0.')).toBeInTheDocument()
     expect(api).not.toHaveBeenCalledWith('/api/admin/products', expect.anything())
+  })
+
+  test.each(['add', 'edit'])('rejects an overweight product when staff %s it', async (action) => {
+    const user = userEvent.setup()
+    renderWithProviders(<Inventory />, { route: '/inventory' })
+    await screen.findByText('Apple')
+
+    const adding = action === 'add'
+    await user.click(screen.getByRole('button', { name: adding ? 'ADD PRODUCT' : 'EDIT' }))
+    if (adding) {
+      await user.type(screen.getByLabelText('Product name'), 'Pear')
+      await user.selectOptions(screen.getByLabelText('Category'), 'Fruits')
+      await user.type(screen.getByLabelText('Price'), '3.25')
+    }
+    const weight = screen.getByLabelText('Weight in lb')
+    await user.clear(weight)
+    await user.type(weight, '200.01')
+    await user.click(screen.getByRole('button', { name: adding ? 'ADD' : 'SAVE' }))
+
+    expect(screen.getByText('Product weight cannot exceed 200 lb, the delivery limit.')).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(adding ? '/api/admin/products' : '/api/admin/products/1', expect.anything())
   })
 
   test('edits a product price and weight', async () => {

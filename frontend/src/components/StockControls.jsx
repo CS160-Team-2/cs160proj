@@ -14,8 +14,10 @@ export const StockChange = ({ item, onChanged }) => {
 
   // Sends the change after checking the number and the reason.
   const changeStock = async () => {
-    const delta = parseInt(amount, 10)
-    if (!delta) return setMessage('Enter a number such as 10 or -3.')
+    const delta = Number(amount)
+    if (!Number.isSafeInteger(delta) || delta === 0) {
+      return setMessage('Enter a whole number such as 10 or -3.')
+    }
     if (!reason) return setMessage('Choose a reason for the change.')
     if (reason === 'Other' && !other.trim()) return setMessage('Write a few words for the reason.')
     try {

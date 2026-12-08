@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { StoreContext } from '../context/StoreContext'
 import { api } from '../api'
@@ -9,6 +9,7 @@ import ManagerLayout from '../components/ManagerLayout'
 import { StockChange, LowStockLevel } from '../components/StockControls'
 import StockHistory from '../components/StockHistory'
 import { loginUrl } from '../redirects'
+import { MAX_ORDER_WEIGHT_LB } from '../orderWeight'
 
 // Uploads a product picture as form data.
 const uploadImage = (productId, file) => {
@@ -108,6 +109,10 @@ const ProductForm = ({ initial, categories, withStock, submitLabel, onSubmit, on
       setError('Weight is required and must be greater than 0.')
       return
     }
+    if (Number(values.weight) > MAX_ORDER_WEIGHT_LB) {
+      setError(`Product weight cannot exceed ${MAX_ORDER_WEIGHT_LB} lb, the delivery limit.`)
+      return
+    }
     if (!values.category) {
       setError('Choose a category.')
       return
@@ -161,6 +166,7 @@ const ProductForm = ({ initial, categories, withStock, submitLabel, onSubmit, on
         type="number"
         step="0.01"
         min="0"
+        max={MAX_ORDER_WEIGHT_LB}
         placeholder="Weight in lb (required)"
         aria-label="Weight in lb"
         value={form.weight}
@@ -350,32 +356,51 @@ const Inventory = () => {
   const [knownCategories, setKnownCategories] = useState([])
   // Goes up by one after every stock change, so an open manifest preview can redo its numbers.
   const [stockVersion, setStockVersion] = useState(0)
+  const latestLoad = useRef(0)
 
   const categories = [...new Set([...knownCategories, ...(items || []).map((item) => item.category), 'Other'])].sort()
 
-  const load = () => {
+  const load = useCallback(async () => {
+    const requestId = ++latestLoad.current
     const params = new URLSearchParams()
     if (search.trim()) params.set('search', search.trim())
     if (availability) params.set('availability', availability)
     if (category) params.set('category', category)
-    api(`/api/admin/inventory?${params}`)
-      .then((data) => {
-        setItems(data.inventory)
-        setError('')
-      })
-      .catch((err) => setError(err.message))
-  }
+
+    try {
+      const data = await api(`/api/admin/inventory?${params}`)
+      if (requestId !== latestLoad.current) return
+      setItems(data.inventory)
+      setError('')
+    } catch (err) {
+      if (requestId === latestLoad.current) setError(err.message)
+    }
+  }, [search, availability, category])
 
   // Reloads this list and the shop's own product list, so every staff change shows in the shop straight away.
   const refreshAll = () => {
-    load()
     setStockVersion((version) => version + 1)
     if (reloadProducts) reloadProducts()
   }
 
   useEffect(() => {
-    if (isStaff(user)) load()
-  }, [user, search, availability, category])
+    if (!isStaff(user)) return
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+
+    load()
+    const timer = setInterval(refreshWhenVisible, 30_000)
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      latestLoad.current += 1
+    }
+  }, [user, load, stockVersion])
 
   useEffect(() => {
     if (isStaff(user)) api('/api/admin/categories').then((data) => setKnownCategories(data.categories)).catch(() => {})

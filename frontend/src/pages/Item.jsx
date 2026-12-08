@@ -52,11 +52,11 @@ const Item = () => {
   return itemData ? (
     <div className="border-t-2 pt-10 transition-opacity ease-in duration-500 opacity-100">
       <div className="flex gap-12 sm:gap-12 flex-col sm:flex-row">
-        <div className="w-full sm:w-1/2 shrink-0">
+        <div className="w-full shrink-0 sm:w-1/2">
           <img className="w-full aspect-square object-cover" src={itemData.image} alt={itemData.name} />
         </div>
 
-        <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <h1 className="font-medium text-2xl mt-2">
             {itemData.name}
           </h1>
