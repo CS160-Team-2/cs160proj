@@ -203,7 +203,7 @@ export const OrderView = ({ order, tracking, justPlaced, footer }) => {
         <div className="flex-1 flex flex-col gap-2 text-sm text-gray-700">
           {order.items.map((item) => (
             <div key={item.product_id} className="flex justify-between border-b py-2">
-              <p>{item.quantity} x {item.name}</p>
+              <p className="min-w-0 [overflow-wrap:anywhere]">{item.quantity} x {item.name}</p>
               <p>{currency}{Number(item.line_total).toFixed(2)}</p>
             </div>
           ))}

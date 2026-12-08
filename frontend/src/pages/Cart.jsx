@@ -45,11 +45,11 @@ const Cart = () => {
           <div>
             {cartData.map((item) => (
               <div key={item.product_id} className="py-4 border-t border-b text-gray-700 grid grid-cols-[4fr_0.5fr_0.5fr] sm:grid-cols-[4fr_2fr_0.5fr] items-center gap-4">
-                <div className="flex items-start gap-6">
-                  <Link to={`/item/${item.product_id}`}>
+                <div className="flex items-start gap-6 min-w-0">
+                  <Link to={`/item/${item.product_id}`} className="shrink-0">
                     <img className="w-16 sm:w-20 aspect-square object-cover" src={item.image} alt={item.name} />
                   </Link>
-                  <div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
                     <p className="text-sm sm:text-lg font-medium">{item.name}</p>
                     <div className="flex items-center gap-5 mt-2">
                       <p>{currency}{item.price}</p>

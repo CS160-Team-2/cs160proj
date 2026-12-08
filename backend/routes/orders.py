@@ -116,7 +116,9 @@ def _problems(lines):
 def _raise_if_problems(lines):
     problems = _problems(lines)
     if problems:
-        raise ApiError("Some items in your cart can no longer be bought as they are",
+        changed = [cart_routes.line_message(ln) for ln in lines if cart_routes.line_problem(ln)]
+        more = f" {len(changed) - 3} more items also changed." if len(changed) > 3 else ""
+        raise ApiError(f"{' '.join(changed[:3])}{more} Please update your cart.",
                        409, "CART_NEEDS_CHANGES", items=problems)
     cart_routes.check_order_weight(lines)
 
@@ -142,8 +144,8 @@ def create_paypal_order():
     totals = rules.price_lines(lines)
     try:
         order_id = paypal.create_order(totals["grand_total"])
-    except payments.PaymentGatewayError:
-        raise ApiError("We could not reach PayPal. You have not been charged; please try again.",
+    except payments.PaymentGatewayError as error:
+        raise ApiError(error.shopper_message or "PayPal could not start the payment. You have not been charged; please try again.",
                        502, "PAYMENT_UNAVAILABLE") from None
     return ok(201, id=order_id, amount=str(totals["grand_total"]))
 
@@ -201,7 +203,7 @@ def place_order():
 
     key = request.headers.get("Idempotency-Key") or data.get("idempotency_key")
     if not isinstance(key, str) or not KEY_PATTERN.match(key):
-        raise ApiError("idempotency_key is required: 8 to 64 letters, digits, - or _",
+        raise ApiError("Something went wrong preparing your order. Please reload the page and try again.",
                        code="MISSING_IDEMPOTENCY_KEY")
 
     earlier = _order_by_key(user_id, key)
@@ -211,7 +213,7 @@ def place_order():
     address = _address_for(user_id, data)
     token = data.get("payment_token")
     if not isinstance(token, str) or not token:
-        raise ApiError("payment_token is required", code="MISSING_PAYMENT_TOKEN")
+        raise ApiError("Payment details are missing. Please enter them and try again.", code="MISSING_PAYMENT_TOKEN")
     quantities = _cart_or_error(user_id)
 
     try:
@@ -232,7 +234,7 @@ def place_order():
             )
             lines = [{**r, "quantity": quantities[r["product_id"]]} for r in cur.fetchall()]
             if len(lines) != len(ids):
-                raise ApiError("Some items in your cart are no longer sold", 409,
+                raise ApiError("A product in your cart was removed from the store. Please update your cart.", 409,
                                "CART_NEEDS_CHANGES")
 
             cur.execute("SELECT order_id FROM orders WHERE user_id = %s AND idempotency_key = %s",
@@ -245,8 +247,8 @@ def place_order():
 
             try:
                 charge = gateway.charge(totals["grand_total"], token, idempotency_key=key)
-            except payments.PaymentGatewayError:
-                raise ApiError("We could not reach the payment service. You have not been "
+            except payments.PaymentGatewayError as error:
+                raise ApiError(error.shopper_message or "We could not reach the payment service. You have not been "
                                "charged; please try again.", 502, "PAYMENT_UNAVAILABLE") from None
             if not charge.approved:
                 raise _PaymentDeclined(charge, totals["grand_total"])

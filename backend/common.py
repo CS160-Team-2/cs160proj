@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+import re
 import unicodedata
 from functools import wraps
 
@@ -39,13 +40,24 @@ def body():
     return data if isinstance(data, dict) else {}
 
 
+# Words a person reads for the names the program uses.
+LABELS = {"zip_code": "ZIP code", "low_stock_threshold": "Low-stock level", "unit_weight_lb": "Weight", "delta": "Stock change",
+          "product_id": "Product", "address_id": "Delivery address", "max_orders": "Order limit", "max_weight_lb": "Weight limit",
+          "vehicle_id": "Vehicle", "order_id": "Order", "order_number": "Order number", "page_size": "Page size"}
+
+
+# "full_name" becomes "Full name" in an error message.
+def label(field):
+    return LABELS.get(field, field.replace("_", " ").capitalize())
+
+
 def require_text(data, field, max_length=255):
     value = data.get(field)
     if not isinstance(value, str) or not value.strip():
-        raise ApiError(f"{field} is required")
+        raise ApiError(f"{label(field)} is required")
     value = value.strip()
     if len(value) > max_length:
-        raise ApiError(f"{field} must be at most {max_length} characters")
+        raise ApiError(f"{label(field)} must be at most {max_length} characters")
     return value
 
 
@@ -58,6 +70,25 @@ def require_name(data, field, max_length=120):
     return name
 
 
+# A 10-digit US number: (408) 555-0123, 408-555-0123, 408.555.0123, 4085550123, with or without +1.
+PHONE_PATTERN = re.compile(r"(\+?1[ .-]?)?(\([2-9][0-9]{2}\)|[2-9][0-9]{2})[ .-]?[2-9][0-9]{2}[ .-]?[0-9]{4}")
+
+
+def require_phone(data, field="phone"):
+    phone = require_text(data, field, 30)
+    if not PHONE_PATTERN.fullmatch(phone):
+        raise ApiError("Enter a 10-digit US phone number, like (408) 555-0123.", code="INVALID_PHONE")
+    return phone
+
+
+# No phone is fine; a phone that is given must be a real format.
+def optional_phone(data, field="phone"):
+    value = data.get(field)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    return require_phone(data, field)
+
+
 def optional_text(data, field, max_length=255):
     if data.get(field) is None:
         return None
@@ -67,15 +98,15 @@ def optional_text(data, field, max_length=255):
 def require_int(data, field, minimum=None):
     value = data.get(field)
     if isinstance(value, bool):
-        raise ApiError(f"{field} must be a whole number")
+        raise ApiError(f"{label(field)} must be a whole number")
     try:
         number = int(value)
     except (TypeError, ValueError):
-        raise ApiError(f"{field} must be a whole number") from None
+        raise ApiError(f"{label(field)} must be a whole number") from None
     if isinstance(value, float) and value != number:
-        raise ApiError(f"{field} must be a whole number")
+        raise ApiError(f"{label(field)} must be a whole number")
     if minimum is not None and number < minimum:
-        raise ApiError(f"{field} must be at least {minimum}")
+        raise ApiError(f"{label(field)} must be at least {minimum}")
     return number
 
 
@@ -83,13 +114,13 @@ def require_int(data, field, minimum=None):
 def require_decimal(data, field):
     value = data.get(field)
     if value is None or isinstance(value, bool):
-        raise ApiError(f"{field} is required, as a decimal string like \"4.99\"")
+        raise ApiError(f"{label(field)} is required, as a number like 4.99")
     try:
         number = Decimal(str(value))
     except InvalidOperation:
-        raise ApiError(f"{field} must be a decimal value like \"4.99\"") from None
+        raise ApiError(f"{label(field)} must be a number like 4.99") from None
     if not number.is_finite():
-        raise ApiError(f"{field} must be a decimal value like \"4.99\"")
+        raise ApiError(f"{label(field)} must be a number like 4.99")
     return number
 
 
@@ -101,7 +132,7 @@ def query_arg_int(name, default):
     try:
         return int(raw)
     except ValueError:
-        raise ApiError(f"{name} must be a whole number") from None
+        raise ApiError(f"{label(name)} must be a whole number") from None
 
 
 def query_arg_decimal(name):
@@ -111,7 +142,7 @@ def query_arg_decimal(name):
     try:
         return Decimal(raw)
     except InvalidOperation:
-        raise ApiError(f"{name} must be a number") from None
+        raise ApiError(f"{label(name)} must be a number") from None
 
 
 # The signed-in, active user, or None.

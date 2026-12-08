@@ -5,6 +5,7 @@ import { api } from '../api'
 import { orderWeightProblem } from '../orderWeight'
 import { isPersonName } from '../nameRules'
 import DeliveryArea from '../components/DeliveryArea'
+import { isPhoneNumber, PHONE_HINT } from '../phoneRules'
 import TextContent from '../components/TextContent'
 import ProblemPanel from '../components/ProblemPanel'
 import { CardIcon, LockIcon } from '../components/Icons'
@@ -234,7 +235,7 @@ const Checkout = () => {
     if (!contact.first_name.trim() || !contact.last_name.trim()) return 'Enter your first and last name.'
     if (!isPersonName(contact.first_name) || !isPersonName(contact.last_name)) return 'Enter your name without numbers or symbols.'
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email.trim())) return 'Enter a valid email address.'
-    if (digitsOnly(contact.phone).length < 7) return 'Enter a valid phone number.'
+    if (!isPhoneNumber(contact.phone)) return PHONE_HINT
     if (!newAddress.street.trim() || !newAddress.city.trim() || !newAddress.state.trim()) return 'Enter your full delivery address.'
     if (!/^\d{5}(-\d{4})?$/.test(newAddress.zip_code.trim())) return 'Enter a 5 digit ZIP code.'
     return ''
@@ -331,11 +332,11 @@ const Checkout = () => {
         {isGuest ? (
           <div className="flex flex-col gap-3 -mt-2">
             <div className="flex gap-3">
-              {contactField('first_name', 'First name', { autoComplete: 'given-name' })}
-              {contactField('last_name', 'Last name', { autoComplete: 'family-name' })}
+              {contactField('first_name', 'First name', { autoComplete: 'given-name', maxLength: 60 })}
+              {contactField('last_name', 'Last name', { autoComplete: 'family-name', maxLength: 60 })}
             </div>
-            {contactField('email', 'Email address', { type: 'email', autoComplete: 'email' })}
-            {contactField('phone', 'Phone number', { type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}
+            {contactField('email', 'Email address', { type: 'email', autoComplete: 'email', maxLength: 255 })}
+            {contactField('phone', 'Phone number', { type: 'tel', autoComplete: 'tel', inputMode: 'tel', maxLength: 30 })}
             <p className="text-sm text-gray-600">
               Have an account? <Link to="/login?next=/checkout" className="text-green-600 underline">Sign in</Link> or create one. Your cart will be waiting right here.
             </p>
@@ -354,11 +355,11 @@ const Checkout = () => {
 
         {isGuest && (
           <div className="flex flex-col gap-3 -mt-2">
-            {field('street', 'Street address', { autoComplete: 'street-address' })}
+            {field('street', 'Street address', { autoComplete: 'street-address', maxLength: 200 })}
             <div className="flex gap-3">
-              {field('city', 'City', { autoComplete: 'address-level2' })}
+              {field('city', 'City', { autoComplete: 'address-level2', maxLength: 100 })}
               {field('state', 'State', { autoComplete: 'address-level1', maxLength: 50 })}
-              {field('zip_code', 'ZIP', { autoComplete: 'postal-code', inputMode: 'numeric' })}
+              {field('zip_code', 'ZIP', { autoComplete: 'postal-code', maxLength: 10, inputMode: 'numeric' })}
             </div>
             <DeliveryArea />
           </div>
@@ -379,11 +380,11 @@ const Checkout = () => {
 
         {isGuest ? null : showNewAddress ? (
           <form onSubmit={saveAddress} className="flex flex-col gap-3">
-            {field('street', 'Street address', { autoComplete: 'street-address' })}
+            {field('street', 'Street address', { autoComplete: 'street-address', maxLength: 200 })}
             <div className="flex gap-3">
-              {field('city', 'City', { autoComplete: 'address-level2' })}
+              {field('city', 'City', { autoComplete: 'address-level2', maxLength: 100 })}
               {field('state', 'State', { autoComplete: 'address-level1', maxLength: 50 })}
-              {field('zip_code', 'ZIP', { autoComplete: 'postal-code', inputMode: 'numeric' })}
+              {field('zip_code', 'ZIP', { autoComplete: 'postal-code', maxLength: 10, inputMode: 'numeric' })}
             </div>
             <DeliveryArea />
             {addressError && <p className="text-sm text-red-600" role="alert">{addressError}</p>}
@@ -505,7 +506,7 @@ const Checkout = () => {
         <div className="flex flex-col gap-2 text-sm">
           {cart.items.map((item) => (
             <div key={item.product_id} className="flex justify-between text-gray-600">
-              <p>{item.quantity} x {item.name}</p>
+              <p className="min-w-0 [overflow-wrap:anywhere]">{item.quantity} x {item.name}</p>
               <p>{currency}{item.line_total}</p>
             </div>
           ))}

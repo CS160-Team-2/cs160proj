@@ -14,7 +14,7 @@ FIELDS = {'name', 'max_orders', 'max_weight_lb', 'status'}
 
 def _values(data, creating=False):
     if set(data) - FIELDS:
-        raise ApiError('Only name, max_orders, max_weight_lb and status may be changed')
+        raise ApiError('Only the name, order limit, weight limit and status can be changed')
     values = {}
     if creating or 'name' in data:
         values['name'] = require_text(data, 'name', 60)
@@ -22,19 +22,19 @@ def _values(data, creating=False):
         try:
             number = require_int(data, 'max_orders', minimum=1)
         except OverflowError:
-            raise ApiError('max_orders must be a finite whole number') from None
+            raise ApiError('Order limit must be a whole number') from None
         if number > 10:
-            raise ApiError('max_orders must not exceed the 10-order trip limit')
+            raise ApiError('Order limit cannot be more than the 10-order trip limit')
         values['max_orders'] = number
     if creating or 'max_weight_lb' in data:
         weight = require_decimal(data, 'max_weight_lb')
         if weight <= 0 or weight > 200 or weight != weight.quantize(Decimal('0.01')):
-            raise ApiError('max_weight_lb must be above 0, at most 200, with at most two decimal places')
+            raise ApiError('Weight limit must be above 0 and at most 200 lb, with at most two decimal places')
         values['max_weight_lb'] = weight
     if creating or 'status' in data:
         status = data.get('status', 'available')
         if status not in ('available', 'maintenance'):
-            raise ApiError('status must be available or maintenance; dispatch controls on_trip')
+            raise ApiError('Status must be available or maintenance; dispatching sets a vehicle on a trip')
         values['status'] = status
     if not values:
         raise ApiError('Provide at least one vehicle field')

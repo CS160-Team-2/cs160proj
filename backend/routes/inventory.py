@@ -4,7 +4,7 @@ from flask import Blueprint, request
 
 import db
 from manifest import normalize
-from common import (STAFF, ApiError, body, current_user, ok, optional_text,
+from common import (label, STAFF, ApiError, body, current_user, ok, optional_text,
                     query_arg_int, require_decimal, require_int, require_role, require_text)
 
 inventory_bp = Blueprint("inventory", __name__)
@@ -91,9 +91,9 @@ def _inventory_int(data, field, minimum=None):
     try:
         number = require_int(data, field, minimum=minimum)
     except OverflowError:
-        raise ApiError(f"{field} must be a whole number") from None
+        raise ApiError(f"{label(field)} must be a whole number") from None
     if not -MAX_INVENTORY_INT - 1 <= number <= MAX_INVENTORY_INT:
-        raise ApiError(f"{field} is outside the supported integer range")
+        raise ApiError(f"{label(field)} is too large")
     return number
 
 
@@ -157,7 +157,7 @@ def edit_product(product_id):
         changes["image_key"] = optional_text(data, "image_key", 100)
     if "is_listed" in data:
         if not isinstance(data["is_listed"], bool):
-            raise ApiError("is_listed must be true or false")
+            raise ApiError("Choose whether the product is listed or unlisted")
         changes["is_listed"] = data["is_listed"]
 
     if not changes:
@@ -228,7 +228,7 @@ def adjust_stock(product_id):
     _load(product_id)
     data = body()
     if "delta" not in data and "low_stock_threshold" not in data:
-        raise ApiError("Send a delta (with a reason), a low_stock_threshold, or both")
+        raise ApiError("Enter a stock change with its reason, a low-stock level, or both")
 
     with db.transaction() as cur:
         cur.execute(

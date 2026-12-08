@@ -1,4 +1,3 @@
-import re
 import uuid
 
 from flask import Blueprint, request
@@ -6,16 +5,15 @@ from flask import Blueprint, request
 import db
 import ratelimit
 import rules
-from common import ApiError, body, current_user, ok, require_name, require_text, user_json
+from common import ApiError, body, current_user, ok, require_name, require_phone, require_text, user_json
 from routes import cart as cart_routes
 from routes.addresses import _geocode, _insert, _load, _validated, address_json
 from routes.auth import _load_user, _start_session, _valid_email
-from routes.orders import order_detail, tracking_payload
+from routes.orders import _raise_if_problems, order_detail, tracking_payload
 
 guest_bp = Blueprint("guest", __name__)
 
 UNUSABLE_HASH = "!"
-PHONE_PATTERN = re.compile(r"^[0-9+()\-.\s]{7,30}$")
 
 
 # Validates the guest's contact details and returns them in one dict.
@@ -25,9 +23,7 @@ def _contact(data):
         raise ApiError("contact is required")
     first = require_name(contact, "first_name", 60)
     last = require_name(contact, "last_name", 60)
-    phone = require_text(contact, "phone", 30)
-    if not PHONE_PATTERN.match(phone) or sum(c.isdigit() for c in phone) < 7:
-        raise ApiError("Please enter a valid phone number", code="INVALID_PHONE")
+    phone = require_phone(contact)
     return {"full_name": f"{first} {last}", "email": _valid_email(contact), "phone": phone}
 
 
@@ -47,7 +43,7 @@ def start_guest_checkout():
         raise ApiError("An account with that email already exists. Please sign in to check out.",
                        409, "ACCOUNT_EXISTS")
 
-    cart_routes.check_order_weight(cart_routes.cart_lines(cart_routes.quantities(None)))
+    _raise_if_problems(cart_routes.cart_lines(cart_routes.quantities(None)))
     point = _geocode(address_values)
 
     with db.transaction() as cur:

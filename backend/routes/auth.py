@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import db
 import ratelimit
 from common import (ANY_USER, CUSTOMER, MANAGER, ApiError, body, current_user, ok,
-                    optional_text, require_name, require_role, require_text, user_json)
+                    optional_phone, require_name, require_role, require_text, user_json)
 from routes import cart as cart_routes
 
 auth_bp = Blueprint("auth", __name__)
@@ -88,7 +88,7 @@ def register():
     email = _valid_email(data)
     password = _valid_password(data)
     full_name = require_name(data, "full_name")
-    phone = optional_text(data, "phone", 30)
+    phone = optional_phone(data)
 
     user_id = _create_user(email, password, full_name, "customer", phone)
     user = _load_user(user_id)
@@ -149,7 +149,7 @@ def update_me():
     if "full_name" in data:
         changes["full_name"] = require_name(data, "full_name")
     if "phone" in data:
-        changes["phone"] = optional_text(data, "phone", 30)
+        changes["phone"] = optional_phone(data)
     if "email" in data:
         changes["email"] = _valid_email(data)
     if "new_password" in data:
@@ -254,7 +254,7 @@ def _staff_phone(data):
 def _staff_role(data):
     role = data.get("role")
     if role not in STAFF_ROLES:
-        raise ApiError("role must be 'employee' or 'manager'", code="INVALID_ROLE")
+        raise ApiError("Role must be employee or manager", code="INVALID_ROLE")
     return role
 
 

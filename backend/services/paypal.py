@@ -15,6 +15,21 @@ log = logging.getLogger(__name__)
 ORDER_ID_PATTERN = re.compile(r"^[A-Za-z0-9]{8,40}$")
 REF_PREFIX = "paypal_"
 
+# What the customer is told, one message per kind of failure.
+UNREACHABLE = "We could not reach PayPal. Check your connection and try again. You have not been charged."
+PAYPAL_DOWN = "PayPal is having problems right now. Try again later or pay by card. You have not been charged."
+BAD_SETUP = "PayPal is not set up correctly on this store. Please pay by card. You have not been charged."
+TOO_LARGE = "This total is more than PayPal allows in one payment. Remove some items to continue. You have not been charged."
+TOO_LARGE_ISSUES = {"TRANSACTION_LIMIT_EXCEEDED", "MAX_VALUE_EXCEEDED"}
+
+
+# The message for an order PayPal would not create, based on its issue codes.
+def refusal_message(issues):
+    if TOO_LARGE_ISSUES.intersection(issues):
+        return TOO_LARGE
+    reason = ", ".join(i.replace("_", " ").lower() for i in issues if i) or "no reason given"
+    return f"PayPal did not accept this order ({reason}). Please pay by card. You have not been charged."
+
 
 # Formats a money amount the way PayPal wants it
 def money_text(amount):
@@ -77,11 +92,16 @@ class PayPalPaymentGateway:
     def _token(self):
         if self._access_token and time.time() < self._access_expires - 30:
             return self._access_token
-        status, payload = self._send("POST", "/v1/oauth2/token", form={"grant_type": "client_credentials"},
-                                     basic=(self.client_id, self.client_secret))
+        try:
+            status, payload = self._send("POST", "/v1/oauth2/token", form={"grant_type": "client_credentials"},
+                                         basic=(self.client_id, self.client_secret))
+        except (urllib.error.URLError, OSError) as exc:
+            raise PaymentGatewayError(f"could not reach PayPal: {exc}", UNREACHABLE) from exc
+        if status >= 500:
+            raise PaymentGatewayError(f"PayPal answered HTTP {status}", PAYPAL_DOWN)
         if status != 200 or "access_token" not in payload:
             log.error("PayPal sign-in failed: HTTP %s %s", status, payload.get("error_description"))
-            raise PaymentGatewayError("PayPal refused our credentials; check PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET")
+            raise PaymentGatewayError("PayPal refused our credentials; check PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET", BAD_SETUP)
         self._access_token = payload["access_token"]
         self._access_expires = time.time() + int(payload.get("expires_in", 300))
         return self._access_token
@@ -94,9 +114,9 @@ class PayPalPaymentGateway:
         try:
             status, payload = self._send(method, path, body=body, headers=headers)
         except (urllib.error.URLError, OSError) as exc:
-            raise PaymentGatewayError(f"could not reach PayPal: {exc}") from exc
+            raise PaymentGatewayError(f"could not reach PayPal: {exc}", UNREACHABLE) from exc
         if status >= 500:
-            raise PaymentGatewayError(f"PayPal answered HTTP {status}")
+            raise PaymentGatewayError(f"PayPal answered HTTP {status}", PAYPAL_DOWN)
         return status, payload
 
 
@@ -111,8 +131,9 @@ class PayPalPaymentGateway:
         }
         status, payload = self._call("POST", "/v2/checkout/orders", body, request_id=f"ofs-create-{uuid.uuid4().hex}")
         if status not in (200, 201) or not payload.get("id"):
-            log.error("PayPal create order failed: HTTP %s %s", status, payload.get("message"))
-            raise PaymentGatewayError(f"PayPal would not create the order: HTTP {status}")
+            issues = [d.get("issue") for d in payload.get("details") or []]
+            log.error("PayPal create order failed: HTTP %s %s %s", status, payload.get("message"), issues)
+            raise PaymentGatewayError(f"PayPal would not create the order: HTTP {status}", refusal_message(issues))
         return payload["id"]
 
 

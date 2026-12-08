@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, expect, test, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Item from '../../src/pages/Item'
 import { StoreContext } from '../../src/context/StoreContext'
@@ -79,6 +79,21 @@ describe('Item', () =>
 
     expect(screen.queryByRole('button', { name: 'ADD TO CART' })).not.toBeInTheDocument()
     expect(screen.queryByText('Currently unavailable')).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['12.50', 'You entered 12.50. Please enter a whole number.'],
+    ['0', 'You entered 0. Please enter a quantity of at least 1.'],
+    ['-3', 'You entered -3. Please enter a quantity of at least 1.'],
+    ['', 'Please enter a quantity of at least 1.'],
+  ])('explains the quantity "%s"', (typed, message) =>
+  {
+    renderItem(1)
+
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: 'ADD TO CART' }))
+
+    expect(screen.getByText(message)).toBeInTheDocument()
   })
 
   test('shows the product number', () =>

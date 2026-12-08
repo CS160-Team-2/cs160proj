@@ -255,10 +255,10 @@ def create_trip():
         if "order_ids" in data:
             requested = data["order_ids"]
             if not isinstance(requested, list) or not requested:
-                raise ApiError("order_ids must be a non-empty list")
+                raise ApiError("Choose at least one order")
             ids = [require_int({"order_id": x}, "order_id") for x in requested]
             if len(set(ids)) != len(ids):
-                raise ApiError("order_ids lists the same order twice")
+                raise ApiError("The same order was chosen twice")
             by_id = {o["order_id"]: o for o in waiting}
             missing = [i for i in ids if i not in by_id]
             if missing:

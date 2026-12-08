@@ -38,7 +38,7 @@ def problems():
     page, size = page_args()
     kind = request.args.get('kind', '')
     if kind not in ('', 'declined', 'refunded', 'payment_review', 'unscheduled'):
-        raise ApiError('kind must be declined, refunded, payment_review or unscheduled')
+        raise ApiError('Problem type must be declined, refunded, payment review or unscheduled')
     start, end = _date_arg('from'), _date_arg('to')
     if start and end and start > end:
         raise ApiError('From date must be on or before To date', code='INVALID_DATE_RANGE')

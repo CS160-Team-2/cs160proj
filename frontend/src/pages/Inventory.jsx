@@ -303,7 +303,7 @@ const InventoryRow = ({ item, currency, categories, onChanged }) => {
   return (
     <div className="py-4 border-t border-b text-gray-700 flex flex-col gap-3">
       <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_16rem] sm:items-center sm:gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 [overflow-wrap:anywhere]">
           <img src={imageFor(item.image_key)} alt="" className="w-14 h-14 object-cover border shrink-0" />
           <div className="min-w-0">
             <p className="font-medium">{item.name}</p>

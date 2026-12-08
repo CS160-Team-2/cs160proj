@@ -2,17 +2,17 @@ import re
 
 from flask import request
 
-from common import ApiError
+from common import ApiError, label
 
 
 def page_args(default_size=25):
     def number(name, default, maximum):
         raw = request.args.get(name, str(default))
         if not re.fullmatch(r"[0-9]{1,9}", raw):
-            raise ApiError(f"{name} must be a positive whole number")
+            raise ApiError(f"{label(name)} must be a positive whole number")
         value = int(raw)
         if value < 1 or value > maximum:
-            raise ApiError(f"{name} must be between 1 and {maximum}")
+            raise ApiError(f"{label(name)} must be between 1 and {maximum}")
         return value
     return number("page", 1, 999999999), number("per_page", default_size, 100)
 

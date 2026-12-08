@@ -14,7 +14,11 @@ from decimal import ROUND_HALF_UP, Decimal
 
 # The gateway could not be reached or gave an unusable answer.
 class PaymentGatewayError(Exception):
-    pass
+
+    # `shopper_message` is what the customer may be told; the exception text is for our log.
+    def __init__(self, message, shopper_message=None):
+        super().__init__(message)
+        self.shopper_message = shopper_message
 
 
 @dataclass

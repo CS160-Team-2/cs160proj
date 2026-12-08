@@ -109,6 +109,15 @@ def line_problem(line):
     return None
 
 
+# One plain sentence about a line that can no longer be bought.
+def line_message(line):
+    if not line["is_listed"]:
+        return f"{line['name']} is no longer sold."
+    if line["stock"] <= 0:
+        return f"{line['name']} just sold out."
+    return f"Only {line['stock']} of {line['name']} left, and your cart has {line['quantity']}."
+
+
 def check_order_weight(lines):
     weight = rules.calculate_total_weight(lines)
     problem = rules.order_weight_problem(weight)

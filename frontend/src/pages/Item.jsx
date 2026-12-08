@@ -24,7 +24,10 @@ const Item = () => {
   const handleAddToCart = async () => {
     const amount = Number(quantity)
     if (quantity.trim() === '' || !Number.isInteger(amount) || amount < 1) {
-      setMessage({ text: 'Please enter a quantity of at least 1.', error: true })
+      const text = quantity.trim() === '' ? 'Please enter a quantity of at least 1.'
+        : amount < 1 ? `You entered ${quantity}. Please enter a quantity of at least 1.`
+          : `You entered ${quantity}. Please enter a whole number.`
+      setMessage({ text, error: true })
       return
     }
 
@@ -49,11 +52,11 @@ const Item = () => {
   return itemData ? (
     <div className="border-t-2 pt-10 transition-opacity ease-in duration-500 opacity-100">
       <div className="flex gap-12 sm:gap-12 flex-col sm:flex-row">
-        <div className="w-full sm:w-1/2">
+        <div className="w-full sm:w-1/2 shrink-0">
           <img className="w-full aspect-square object-cover" src={itemData.image} alt={itemData.name} />
         </div>
 
-        <div className="flex-1">
+        <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
           <h1 className="font-medium text-2xl mt-2">
             {itemData.name}
           </h1>

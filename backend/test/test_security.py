@@ -194,8 +194,9 @@ def test_a_hostile_name_is_kept_as_plain_text_and_never_changes_the_data(app, pa
     assert register.status_code in (201, 400)
     if register.status_code == 201:
         assert visitor.get("/api/auth/me").get_json()["user"]["full_name"] == payload[:120]
-        edited = visitor.patch("/api/users/me", json={"full_name": payload[:120], "phone": payload[:30]})
+        edited = visitor.patch("/api/users/me", json={"full_name": payload[:120]})
         assert edited.status_code == 200 and edited.mimetype == "application/json"
+        assert visitor.patch("/api/users/me", json={"phone": payload[:30]}).status_code == 400
 
     after = table_sizes()
     assert after["products"] == before["products"] and after["orders"] == before["orders"]

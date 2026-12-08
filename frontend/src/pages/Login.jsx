@@ -77,6 +77,7 @@ const Login = () => {
           type="text"
           placeholder="Full name"
           autoComplete="name"
+          maxLength={120}
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
@@ -87,6 +88,7 @@ const Login = () => {
         type="email"
         placeholder="Email"
         autoComplete="email"
+        maxLength={255}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required

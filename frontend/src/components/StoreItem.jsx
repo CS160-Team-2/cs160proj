@@ -8,7 +8,7 @@ const StoreItem = ({ id, name, image, price, weight, stock, available }) => {
     const { currency } = useContext(StoreContext)
 
   return (
-    <Link className="text-gray-700 cursor-pointer" to={`/item/${id}`}>
+    <Link className="text-gray-700 cursor-pointer min-w-0 [overflow-wrap:anywhere]" to={`/item/${id}`}>
         <div className="overflow-hidden">
             <img className={`aspect-square object-cover hover:scale-120 transition ease-in-out ${available ? '' : 'opacity-50'}`} src={image} alt={name} />
         </div>

@@ -40,7 +40,7 @@ def _validated(data):
         "zip_code": require_text(data, "zip_code", 10),
     }
     if not re.fullmatch(r"\d{5}(-\d{4})?", values["zip_code"]):
-        raise ApiError("zip_code must be five digits, like 95192", code="INVALID_ZIP")
+        raise ApiError("ZIP code must be five digits, like 95192", code="INVALID_ZIP")
     # Everywhere within the delivery radius of the San Jose store is in California.
     if values["state"].replace(".", "").casefold() not in ("ca", "california"):
         raise ApiError("We only deliver in California. Enter CA as the state.", code="INVALID_STATE")

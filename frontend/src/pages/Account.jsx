@@ -6,6 +6,7 @@ import { api } from '../api'
 import TextContent from '../components/TextContent'
 import { isPersonName } from '../nameRules'
 import DeliveryArea from '../components/DeliveryArea'
+import { isPhoneNumber, PHONE_HINT } from '../phoneRules'
 import { passwordProblem } from '../passwordRules'
 
 const emptyAddress = { street: '', city: '', state: 'CA', zip_code: '' }
@@ -46,6 +47,10 @@ const Details = ({ user, updateUser }) => {
       setMessage({ text: 'Enter your name without numbers or symbols.', error: true })
       return
     }
+    if (form.phone.trim() && !isPhoneNumber(form.phone)) {
+      setMessage({ text: PHONE_HINT, error: true })
+      return
+    }
     setBusy(true)
     try {
       const data = await api('/api/users/me', {
@@ -65,13 +70,13 @@ const Details = ({ user, updateUser }) => {
     <Section title="Your details">
       <form onSubmit={save} className="flex flex-col gap-3 sm:max-w-md">
         <label className="text-sm text-gray-600">Full name
-          <input className={`${inputClass} mt-1`} type="text" autoComplete="name" value={form.full_name} onChange={change('full_name')} />
+          <input className={`${inputClass} mt-1`} type="text" autoComplete="name" maxLength={120} value={form.full_name} onChange={change('full_name')} />
         </label>
         <label className="text-sm text-gray-600">Email
           <input className={`${inputClass} mt-1`} type="email" autoComplete="email" value={form.email} onChange={change('email')} />
         </label>
         <label className="text-sm text-gray-600">Phone (optional)
-          <input className={`${inputClass} mt-1`} type="tel" autoComplete="tel" value={form.phone} onChange={change('phone')} />
+          <input className={`${inputClass} mt-1`} type="tel" autoComplete="tel" maxLength={30} value={form.phone} onChange={change('phone')} />
         </label>
         <Message message={message} />
         <button type="submit" disabled={busy} className="self-start bg-green-600 text-white text-sm px-6 py-2 active:bg-green-400 disabled:opacity-60">
@@ -163,11 +168,11 @@ const AddressForm = ({ initial, submitLabel, onSubmit, onCancel }) => {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-md">
-      <input className={inputClass} placeholder="Street address" aria-label="Street address" autoComplete="street-address" value={form.street} onChange={change('street')} />
+      <input className={inputClass} placeholder="Street address" aria-label="Street address" autoComplete="street-address" maxLength={200} value={form.street} onChange={change('street')} />
       <div className="flex gap-3">
-        <input className={inputClass} placeholder="City" aria-label="City" autoComplete="address-level2" value={form.city} onChange={change('city')} />
+        <input className={inputClass} placeholder="City" aria-label="City" autoComplete="address-level2" maxLength={100} value={form.city} onChange={change('city')} />
         <input className={inputClass} placeholder="State" aria-label="State" autoComplete="address-level1" maxLength={50} value={form.state} onChange={change('state')} />
-        <input className={inputClass} placeholder="ZIP" aria-label="ZIP" autoComplete="postal-code" inputMode="numeric" value={form.zip_code} onChange={change('zip_code')} />
+        <input className={inputClass} placeholder="ZIP" aria-label="ZIP" autoComplete="postal-code" maxLength={10} inputMode="numeric" value={form.zip_code} onChange={change('zip_code')} />
       </div>
       <DeliveryArea />
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

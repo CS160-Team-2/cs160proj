@@ -5,7 +5,7 @@ from flask import Blueprint, request
 
 import db
 import rules
-from common import MANAGER, STAFF, ApiError, body, current_user, ok, require_role
+from common import MANAGER, STAFF, ApiError, body, current_user, ok, require_role, label
 from order_status import change_status
 from manager_queries import page_args, pagination
 from routes.orders import order_detail, order_summary, status_history, tracking_payload
@@ -38,7 +38,7 @@ def _date_arg(name):
             raise ValueError
         return date.fromisoformat(raw)
     except ValueError:
-        raise ApiError(f"{name} must be a date like 2026-10-07") from None
+        raise ApiError(f"{label(name)} must be a date like 2026-10-07") from None
 
 
 # Finds the orders matching the request's filters, with the paging and counts.
